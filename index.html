@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="es-EC">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f6f4ec" />
+    <link rel="icon" href="/favicon.svg" />
+    <title>Cuenca · Diorama urbano</title>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <span class="seal" aria-hidden="true"
+          ><svg
+            viewBox="0 0 40 40"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.4"
+          >
+            <path
+              d="M3 32h34M6 29V16h7v13m14 0V16h7v13M5 16l4.5-5 4.5 5m12 0 4.5-5 4.5 5M14 28V15h12v13m-12-13c0-7 4-9 6-11 2 2 6 4 6 11m-6-13v4m-3 23v-6a3 3 0 016 0v6M8 20h3m18 0h3M4 35h32"
+            /></svg></span
+        ><strong>CUENCA</strong><span class="brandline"></span
+        ><span class="subtitle">Diorama urbano</span>
+      </div>
+      <div class="clock">
+        <span class="live"></span><span class="sim">Simulación</span
+        ><button id="play" aria-label="Pausar simulación"></button
+        ><span id="hour">10:30</span
+        ><button id="speed" aria-label="Velocidad de simulación">1×</button>
+      </div>
+      <button id="full" class="square" aria-label="Pantalla completa"></button>
+    </header>
+    <main id="viewport">
+      <div id="canvas"></div>
+      <section class="title">
+        <div class="eyebrow"><i></i> ECUADOR <b>/</b> AZUAY</div>
+        <h1>Parque Calderón</h1>
+        <p>Centro histórico de Cuenca</p>
+      </section>
+      <div class="camera">
+        <button id="plus" aria-label="Acercar"></button
+        ><button id="minus" aria-label="Alejar"></button>
+        <hr />
+        <button id="reset" aria-label="Restablecer vista"></button
+        ><button
+          id="rotate"
+          aria-label="Órbita automática"
+          aria-pressed="false"
+        ></button>
+      </div>
+      <button id="label" class="label" aria-label="Inspeccionar Catedral Nueva">
+        <span></span>Catedral Nueva
+      </button>
+      <div id="panel" class="panel" hidden></div>
+      <div class="mapbox">
+        <canvas
+          id="map"
+          width="260"
+          height="144"
+          aria-label="Plano del sector"
+        ></canvas>
+        <div><i></i> Plano del sector</div>
+      </div>
+      <nav aria-label="Modos">
+        <button data-mode="explorar" class="active"></button
+        ><button data-mode="patrimonio"></button
+        ><button data-mode="movilidad"></button
+        ><button data-mode="ambiente"></button>
+      </nav>
+      <div class="compass">
+        <b>N</b
+        ><svg viewBox="0 0 40 40">
+          <circle
+            cx="20"
+            cy="20"
+            r="17"
+            fill="none"
+            stroke="currentColor"
+            opacity=".32"
+          />
+          <g id="needle">
+            <path d="M20 4l-4 18 4-2z" fill="#364d42" />
+            <path d="M20 4l4 18-4-2z" fill="#8c9a87" />
+            <path d="M20 36l4-15-4 2-4-2z" fill="#b9b8a7" />
+          </g>
+        </svg>
+      </div>
+      <div id="loading" role="status">Construyendo la maqueta…</div>
+    </main>
+    <footer>
+      <span id="status"><i></i> Vista general</span><span id="population"></span
+      ><span class="hint"
+        >Arrastrar para orbitar <b>·</b> Desplazar para acercar</span
+      ><a
+        href="https://www.openstreetmap.org/copyright"
+        target="_blank"
+        rel="noreferrer"
+        >© OpenStreetMap</a
+      >
+    </footer>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
