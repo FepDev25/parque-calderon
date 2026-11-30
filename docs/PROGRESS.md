@@ -482,3 +482,16 @@ npm run build
 npm exec -- vite preview --host 127.0.0.1 --port 4195 --strictPort
 SITE_URL=http://127.0.0.1:4195/ SCREENSHOT_DIR=/tmp/cuenca-santa-ana-flujo-produccion BROWSER_GPU=native npm run test:browser
 ```
+
+### Documentación · README demostrativo · 30 de noviembre de 2026
+
+- El README se reescribió para presentar el proyecto con la escena actual: portada, galería, modos de uso, comandos, arquitectura, mediciones y aproximaciones. Enlaza las capturas nuevas de `screenshots/readme/` y la documentación existente.
+- Las capturas anteriores se conservan. La galería del README usa ocho imágenes nuevas de la escena actual: vista general, Catedral Nueva, Parque Calderón, noche a las 21:00, lluvia a las 10:30, panel de Movilidad con demanda alta, artesanos de Benigno Malo a las 18:00 y móvil a 390 × 844 con un paso de zoom.
+- Las capturas se tomaron con Playwright y Chromium 158 sobre SwiftShader a 1600 × 1000 (móvil 390 × 844), sin GPU física. `npm run screenshots:readme` repite la serie en `screenshots/readme/` y falla si aparecen errores de consola. No sustituyen la revisión visual con GPU nativa registrada en los cortes anteriores.
+- Pasaron las 67 pruebas de Node y la compilación de producción. Esta ronda no modificó geometría ni simulación.
+
+```sh
+npm test
+npm run build
+npm run screenshots:readme
+```
