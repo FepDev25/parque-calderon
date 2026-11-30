@@ -5,6 +5,13 @@ import { sidewalkHeight } from "./streets.js";
 // The covered route runs behind the street piers, then turns at the cathedral.
 export const galleryPoint = (z, inset) => [seminaryEast(z) - inset, z];
 
+// Round the turn inside the Padre Aguirre curb so the leading pedestrian
+// can change lanes without stepping back into the person behind.
+const padreAguirreTurn = Array.from({ length: 7 }, (_, i) => {
+  const angle = (i * Math.PI) / 6;
+  return [-106.95 - 0.45 * Math.sin(angle), 50.54 + 0.51 * Math.cos(angle)];
+});
+
 export const benignoWalks = [
   {
     count: 11,
@@ -27,10 +34,10 @@ export const benignoWalks = [
     count: 12,
     pace: 1.04,
     points: [
-      [-107.4, 50.03], [-89.1, 49.98], [-86.9, 48.97], [-68, 47.85],
+      ...padreAguirreTurn, [-89.1, 49.98], [-86.9, 48.97], [-68, 47.85],
       [-25, 47.85], [-10.5, 47.78], [-2.15, 48.05],
       [-2.05, 49.13], [-10.5, 49.06], [-25, 49.05], [-68, 49.16],
-      [-86.9, 49.73], [-89.1, 50.92], [-107.4, 51.05],
+      [-86.9, 49.73], [-89.1, 50.92],
     ],
   },
 ];

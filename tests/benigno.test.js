@@ -118,6 +118,30 @@ test("walkers keep moving through both routes while independent stands make sale
   assert.ok(neighborhood.benignoBread.stats.sales > 8);
 });
 
+test("Santa Ana walkers keep clearing the Padre Aguirre turn after repeated laps", () => {
+  const dt = 1 / 24;
+  const porticoCount = benignoWalks[0].count;
+  const ticks = 30 * 60 / dt;
+  for (const wet of [0, 1]) {
+    const { people, step } = benignoWalkers();
+    const walkers = people.slice(porticoCount);
+    const waiting = walkers.map(() => 0);
+    const turns = walkers.map(() => 0);
+    for (let tick = 0; tick < ticks; tick++) {
+      step(dt, wet);
+      for (const [i, { pos, prev, walking }] of walkers.entries()) {
+        waiting[i] = pos[0] < -102 && !walking ? waiting[i] + dt : 0;
+        assert.ok(
+          waiting[i] < 2,
+          `Walker ${i} stopped near Padre Aguirre at ${(tick + 1) * dt}s (wet=${wet})`,
+        );
+        if (prev[0] < -105 && pos[0] >= -105) turns[i]++;
+      }
+    }
+    assert.ok(turns.every((count) => count >= 6), `Completed turns (wet=${wet}): ${turns}`);
+  }
+});
+
 test("the daylight shoe routines and evening fittings repeat and switch cleanly on the clock", () => {
   const commerce = benignoCommerce(479);
   const active = () => commerce.people.filter(({ active }) => active);
