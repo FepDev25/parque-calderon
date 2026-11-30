@@ -32,6 +32,9 @@ import {
   sanAgustin,
 } from "./aguirre-layout.js";
 import { vehicleModels } from "./vehicles.js";
+import { tourRoute } from "./tour-route.js";
+import { touristPassengers } from "./tour-passengers.js";
+import { touristBusModel } from "./tour-bus-model.js";
 import { floresAtrium, flowerTree } from "./flores-layout.js";
 import { perimeter } from "./site-boundary.js";
 import { parkCenter } from "./park-layout.js";
@@ -135,7 +138,9 @@ async function init() {
     frameMark = -1,
     activity = null,
     followingFlowers = false,
+    followingBus = false,
     flowerViewDirection = null,
+    busFollowParked = null,
     movementStep = 0,
     lastStamp = 0,
     acc = 0,
@@ -183,6 +188,7 @@ async function init() {
   function home() {
     activity = null;
     setFlowerFollow(false);
+    setBusFollow(false);
     selected = null;
     $(".title").hidden = false;
     view(hero, 1);
@@ -208,8 +214,10 @@ async function init() {
     market = espumillaMarket(),
     northMarket = espumillaMarket(benignoEspumillas);
   const roads = roadGraph(data.ways),
-    flow = traffic(roads),
-    paintCars = vehicleModels(site, roads);
+    flow = traffic(roads, tourRoute(roads)),
+    paintCars = vehicleModels(site, roads),
+    paintBus = touristBusModel(site),
+    tour = touristPassengers(flow);
   const flowerNeighbors = [...market.people, market.companion];
   const flowers = flowerTrip(streets, flow, sim.people, flowerNeighbors);
   const streetActors = streetLife();
@@ -232,6 +240,7 @@ async function init() {
     market.companion,
     ...flowers.people,
     ...streetActors.people,
+    ...tour.people,
     ...neighborhood.people,
     ...northMarket.people,
     ...porticoWalkers.people,
@@ -445,6 +454,8 @@ async function init() {
     icon, inspect, frame: framePlace,
     followFlowers: () => setFlowerFollow(!followingFlowers),
     followingFlowers: () => followingFlowers,
+    followBus: () => setBusFollow(!followingBus),
+    followingBus: () => followingBus,
   });
   function openMode(m, returning = false) {
     refreshMobility = null;
@@ -468,6 +479,7 @@ async function init() {
         () => {
           activity = null;
           setFlowerFollow(false);
+          setBusFollow(false);
           selected = null;
           $(".title").hidden = true;
           view(W([1, 55], 5), 2.75, new T.Vector3(158, 141, 59));
@@ -500,7 +512,8 @@ async function init() {
   function renderActivityStatus() {
     const status = $("#status");
     const aspects = { green: "verde", amber: "amarillo", red: "rojo" };
-    const value = commerce.status(activity) ?? neighborhood.status(activity) ?? (activity === "cruce-sucre" ? `Benigno Malo · ${aspects[flow.signalAspect("337277951")]} | Sucre · ${aspects[flow.signalAspect("567060342")]}`
+    const value = commerce.status(activity) ?? neighborhood.status(activity) ?? (activity === "bus" ? tour.status
+      : activity === "cruce-sucre" ? `Benigno Malo · ${aspects[flow.signalAspect("337277951")]} | Sucre · ${aspects[flow.signalAspect("567060342")]}`
       : activity === "espumillas" ? market.status
       : activity === "espumillas-portico" ? northMarket.status
       : activity === "ramos" && flowers.stage !== "purchase" ? "Puesto de ramos"
@@ -512,6 +525,7 @@ async function init() {
     followingFlowers = on;
     panel.querySelector(".flower-follow")?.setAttribute("aria-pressed", String(on));
     if (!on) return;
+    setBusFollow(false);
     activity = "flores";
     frameFlowerFollow();
     renderActivityStatus();
@@ -522,16 +536,34 @@ async function init() {
     const direction = new T.Vector3(...flowerViewDirection);
     view(W(flowers.buyer.pos, 1.15), host.clientWidth < 600 ? 22 : 14, direction);
   }
+  function setBusFollow(on) {
+    followingBus = on;
+    panel.querySelector(".bus-follow")?.setAttribute("aria-pressed", String(on));
+    if (!on) return;
+    setFlowerFollow(false);
+    activity = "bus";
+    frameBusFollow();
+    renderActivityStatus();
+  }
+  function frameBusFollow() {
+    busFollowParked = flow.bus.parked;
+    const direction = busFollowParked
+      ? new T.Vector3(0.42, 2, -0.58)
+      : new T.Vector3(-0.88, 1.52, 0.52);
+    view(W(flow.bus.pose.p, 1.9), host.clientWidth < 600 ? 15 : 11, direction);
+  }
   controls.addEventListener("start", () => {
     if (followingFlowers) setFlowerFollow(false);
+    if (followingBus) setBusFollow(false);
   });
   function framePlace(place, index) {
     const preset = index ? place.views[index - 1] : place;
     const cathedral = place.id === "nueva";
     setFlowerFollow(false);
+    setBusFollow(false);
     activity = preset.activity ?? null;
     const zoom = preset.mobileZoom && host.clientWidth < 600 ? preset.mobileZoom
-      : activity && host.clientWidth < 600 && !neighborhood.status(activity) ? 24
+      : activity && activity !== "bus" && host.clientWidth < 600 && !neighborhood.status(activity) ? 24
       : preset.zoom;
     view(
       W(preset.point, preset.eye ?? (cathedral ? 18 : 4)),
@@ -732,6 +764,7 @@ async function init() {
   paintNeighborhood(1, movementStep);
   peopleModels.paint(1, camera, host.clientHeight, true, movementStep);
   paintCars(flow, 1);
+  paintBus(flow.bus, tour.doorOpen, 1, 0);
   nav();
   const anchor = W([-57, 76], 64);
   function render(now) {
@@ -761,6 +794,7 @@ async function init() {
         porticoWalkers.step(1 / 24, wetness);
         movementStep++;
         flow.step(1 / 24, wetness);
+        tour.step(1 / 24);
         minute = advance(minute, 1 / 24, 1);
         acc -= 1 / 24;
       }
@@ -769,6 +803,7 @@ async function init() {
         counters();
       }
       paintCars(flow, acc * 24);
+      paintBus(flow.bus, tour.doorOpen, acc * 24, dt * speed);
       paintSignals();
       if (activity) renderActivityStatus();
     }
@@ -788,6 +823,15 @@ async function init() {
         T.MathUtils.lerp(flowers.buyer.prev[0], flowers.buyer.pos[0], alpha),
         T.MathUtils.lerp(flowers.buyer.prev[1], flowers.buyer.pos[1], alpha),
       ], 1.15), dt);
+    }
+    if (followingBus) {
+      if (busFollowParked !== flow.bus.parked) frameBusFollow();
+      const { pose, prev } = flow.bus;
+      const alpha = acc * 24;
+      orbit.follow(W([
+        T.MathUtils.lerp(prev.p[0], pose.p[0], alpha),
+        T.MathUtils.lerp(prev.p[1], pose.p[1], alpha),
+      ], 1.9), dt);
     }
     const renderCamera = activeCamera();
     peopleModels.paint(acc * 24, renderCamera, host.clientHeight, playing, movementStep);

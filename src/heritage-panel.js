@@ -1,6 +1,6 @@
 import { categories, filterPlaces, placesById } from "./heritage-catalog.js";
 
-export function heritagePanel(panel, { icon, inspect, frame, followFlowers, followingFlowers }) {
+export function heritagePanel(panel, { icon, inspect, frame, followFlowers, followingFlowers, followBus, followingBus }) {
   let category = "todas";
   let query = "";
   let lastPlace = null;
@@ -145,6 +145,12 @@ export function heritagePanel(panel, { icon, inspect, frame, followFlowers, foll
       const follow = button("Seguir recorrido a Flores", "heritage-view flower-follow");
       follow.setAttribute("aria-pressed", String(followingFlowers()));
       follow.onclick = followFlowers;
+      body.append(follow);
+    }
+    if (place.id === "cordero") {
+      const follow = button("Seguir bus turístico", "heritage-view bus-follow");
+      follow.setAttribute("aria-pressed", String(followingBus()));
+      follow.onclick = followBus;
       body.append(follow);
     }
     if (place.related?.length) {

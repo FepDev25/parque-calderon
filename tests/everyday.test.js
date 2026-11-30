@@ -12,6 +12,8 @@ import { pedestrianGraph, population } from "../src/simulation.js";
 import { streetLife } from "../src/street-life.js";
 import { roadGraph, traffic } from "../src/traffic.js";
 import { roadHeight, streetPlan } from "../src/streets.js";
+import { tourRoute } from "../src/tour-route.js";
+import { touristPassengers } from "../src/tour-passengers.js";
 
 const data = JSON.parse(
   readFileSync(new URL("../public/data/site.json", import.meta.url)),
@@ -29,7 +31,8 @@ const contains = ([x, z], polygon) =>
   }, false);
 
 function scene() {
-  const flow = traffic(roads);
+  const flow = traffic(roads, tourRoute(roads));
+  const tour = touristPassengers(flow);
   const park = population(pedestrianGraph(data.ways, streets.parkBoundary), 46);
   const market = espumillaMarket();
   const neighbors = [...market.people, market.companion];
@@ -55,6 +58,7 @@ function scene() {
       street.step(dt, wet);
       life.step(dt, wet, 630);
       flow.step(dt, wet);
+      tour.step(dt);
     },
   };
 }

@@ -53,6 +53,7 @@ try {
     ["parque", "Encuentro en la banca", "elenco-encuentro"],
     ["bolivar", "Bajo los portales", "elenco-portales"],
     ["bolivar", "Oficios junto al parque", "elenco-oficios"],
+    ["cordero", "Parada del bus turístico", "bus-parada"],
   ]) {
     await click("[data-mode=patrimonio]");
     await click(`[data-id=${id}]`);
@@ -62,6 +63,15 @@ try {
     await click(".close");
     await shot(file);
   }
+  await click("[data-mode=patrimonio]");
+  await click("[data-id=cordero]");
+  const followBus = page.getByRole("button", { name: "Seguir bus turístico", exact: true });
+  await followBus.click();
+  assert.equal(await followBus.getAttribute("aria-pressed"), "true");
+  assert.match(await page.locator("#status").innerText(), /Embarcando · 0 de 6/);
+  await followBus.click();
+  assert.equal(await followBus.getAttribute("aria-pressed"), "false");
+  await click(".close");
   await click("[data-mode=patrimonio]");
   await click("[data-id=parque]");
   const follow = page.getByRole("button", { name: "Seguir recorrido a Flores", exact: true });
@@ -78,7 +88,7 @@ try {
   assert.equal(await marketView.getAttribute("aria-pressed"), "true");
   await click(".close");
   const marketCanvas = page.locator("#canvas canvas");
-  assert.match(await page.locator("#population").innerText(), /^125 peatones/);
+  assert.match(await page.locator("#population").innerText(), /^131 peatones/);
   await click("#play");
   await page.waitForFunction(() => document.querySelector("#status").textContent.includes("Sirviendo"));
   await click("#play");
@@ -96,6 +106,19 @@ try {
   await click("#play");
   await click("#speed");
   assert.equal(await page.locator("#speed").innerText(), "1×");
+  await click("[data-mode=patrimonio]");
+  await click("[data-id=cordero]");
+  await followBus.click();
+  await click(".close");
+  await click("#speed");
+  await click("#speed");
+  await click("#play");
+  await page.waitForFunction(
+    () => document.querySelector("#status").textContent.trim() === "Bus turístico · 6 a bordo",
+  );
+  await shot("bus-en-recorrido");
+  await click("#play");
+  await click("#speed");
   await click("#reset");
   await click("[data-mode=movilidad]");
   assert.ok(Number(await page.locator("#cars").innerText()) > 0);

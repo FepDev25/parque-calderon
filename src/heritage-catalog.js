@@ -264,6 +264,10 @@ const streets = [
         [-1.55, 1.75, 0.55],
         3.8,
       ),
+      {
+        ...view("Parada del bus turístico", [102.7, 84.75], 1.83, [0.42, 2.0, -0.58], 15),
+        activity: "bus",
+      },
     ],
     related: ["casa", "canonigos", "vieja", "gobernacion", "banecuador"],
     info: "Al este del Parque Calderón se pasa del soportal de la Casa del Parque a la galería de los Canónigos y al atrio de El Sagrario.",
