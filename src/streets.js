@@ -1,4 +1,7 @@
+import { curbRampSite, floresCrossings } from "./crossing-ramps.js";
+import { iceCrossings } from "./everyday-layout.js";
 import { sitePoint } from "./geography.js";
+import { cathedralCenter } from "./cathedral-layout.js";
 import { municipalFront, corderoFront } from "./municipal-block.js";
 import {
   bolivarFront,
@@ -6,7 +9,6 @@ import {
   seminarioWest,
 } from "./bolivar-frontage.js";
 import {
-  padreSeminaryBack,
   seminaryEast,
   seminaryRamp,
   westBolivarNorth,
@@ -18,11 +20,32 @@ import {
   corderoStations,
   corderoWalkBack,
 } from "./cordero-frontage.js";
+import {
+  sucreWest,
+  sucreEast,
+  pastFlores,
+  flowerTransition,
+  southSucreStations,
+  eastSucreStations,
+  salonEast,
+  southSucreBack,
+  eastSucreBack,
+} from "./sucre-layout.js";
 import { clipToSite } from "./site-boundary.js";
+import { carmenNave, padreAguirreSouth } from "./flores-layout.js";
+import {
+  aguirreRoad,
+  aguirrePedestrian,
+  aguirreStations,
+  aguirreCurbEast,
+  aguirreCurbWest,
+  aguirreEastFront,
+  aguirreWestFront,
+  aguirreGarageRamp,
+} from "./aguirre-layout.js";
 
 export const roadHeight = 0.11;
 export const sidewalkHeight = 0.28;
-export const cathedralCenter = 75;
 
 const shift = (p, d, n) => [p[0] + d[0] * n, p[1] + d[1] * n];
 const normal = ([x, z]) => [-z, x];
@@ -37,6 +60,9 @@ const parkWalks = {
   337277981: 5.1, // Luis Cordero
 };
 
+const eastSucreNorth = (x) => eastSucreBack(x, true);
+const eastSucreSouth = (x) => eastSucreBack(x, false);
+
 function profile(id, midpoint, direction) {
   const [x, z] = shift(midpoint, normal(direction), 5);
   const park =
@@ -44,21 +70,28 @@ function profile(id, midpoint, direction) {
     cross(direction, [49 - midpoint[0], 55 - midpoint[1]]) > 0;
   const cathedral =
     (id === "337277951" && x < 0 && z >= 48) ||
-    (id === "567060342" && z < 105) ||
-    (id === "567060339" && x > -107 && z >= 50 && z <= 104);
-  const plaza =
-    (id === "567060342" && x < -70.8) ||
-    (id === "567060339" && z > 93) ||
-    id === "553352498";
+    (id === sucreWest && z < midpoint[1]);
+  const plaza = id === sucreWest && x < flowerTransition;
 
+  const pastFlowerMarket = id === pastFlores;
+  const sucre = [sucreWest, sucreEast, pastFlores, "337277973"].includes(id);
   const municipal = id === "337277973" && !park;
   const bolivar = id === "337277970" && !park;
   const gobernacion = id === "542428845" && x < midpoint[0];
   const seminar = id === "49217102" && x > midpoint[0];
   const westBolivar = id === "337277957";
-  const westReturn = id === "567060339" && z > -41 && z < 8;
-  const seminaryRear =
-    id === "567060339" && z > 22.8 && z < 50 && x > midpoint[0];
+  if (id === aguirreRoad) {
+    const east = x > midpoint[0];
+    const station = midpoint[1];
+    const plaza = station >= 97.52;
+    return {
+      finish: plaza ? "plaza" : "bolivar-clay",
+      cathedral: east && station >= 50,
+      bollards: plaza ? "stone" : null,
+      backX: east ? aguirreEastFront : aguirreWestFront,
+      curbX: east ? aguirreCurbEast : aguirreCurbWest,
+    };
+  }
   let backX = null;
   let backZ = null;
   let width = 2.75,
@@ -67,10 +100,17 @@ function profile(id, midpoint, direction) {
     width = parkWalks[id];
     finish = "park";
   } else if (plaza) {
-    width = id === "567060342" && z > 105 ? 10.9 : 3.9;
+    width = id === sucreWest && z > midpoint[1] ? 10.9 : 3.9;
     finish = "plaza";
   } else if (cathedral) {
     width = 3.75;
+    finish = "terracotta";
+  } else if (id === sucreWest) {
+    backZ = southSucreBack;
+    width = Math.max(1.65, backZ(x) - midpoint[1] - 3.1);
+    finish = "terracotta";
+  } else if (pastFlowerMarket) {
+    width = z > midpoint[1] ? 1.95 : 2.35;
     finish = "terracotta";
   } else if (municipal) {
     width = municipalFront(x) - midpoint[1] - 3.1;
@@ -82,14 +122,6 @@ function profile(id, midpoint, direction) {
   } else if (westBolivar) {
     backZ = z > midpoint[1] ? westBolivarSouth : westBolivarNorth;
     width = Math.max(1, Math.abs(backZ(x) - midpoint[1]) - 3.1);
-    finish = "bolivar-clay";
-  } else if (seminaryRear) {
-    backX = padreSeminaryBack;
-    width = Math.max(1, backX(z) - midpoint[0] - 3.1);
-    finish = "bolivar-clay";
-  } else if (westReturn) {
-    const wall = x < midpoint[0] ? -118.53 : z > 0 ? -107.47 : -108.7;
-    width = Math.max(1, Math.abs(wall - midpoint[0]) - 3.1);
     finish = "bolivar-clay";
   } else if (bolivar || gobernacion || seminar) {
     width = Math.max(
@@ -106,12 +138,17 @@ function profile(id, midpoint, direction) {
     width = Math.max(0.72, midpoint[0] - seminaryEast(z) - 3.1);
     finish = "bolivar-clay";
     backX = seminaryEast;
-  } else if (id === "567060339") {
-    width = x < -110 ? 3.8 : 2.85;
   } else if (id === "1053072563") {
-    width = x < 4 ? 3.75 : 3.05;
-    finish = "stone";
-  } else if (id === "42143912" || id === "337277984") {
+    const salon = x < midpoint[0] && z < 139;
+    width = salon ? Math.max(2.4, midpoint[0] - salonEast(z) - 3.1) : 3.05;
+    backX = salon ? salonEast : null;
+    finish = salon ? "terracotta" : "stone";
+  } else if (id === sucreEast) {
+    const north = z < midpoint[1];
+    backZ = north ? eastSucreNorth : eastSucreSouth;
+    width = Math.max(1.55, Math.abs(backZ(x) - midpoint[1]) - 3.1);
+    finish = "terracotta";
+  } else if (id === "42143912") {
     const bankSide = id === "42143912" && x < midpoint[0] && z < 166;
     width = bankSide ? midpoint[0] - 3.1 - corderoFront(z) : 3.6;
     finish = "terracotta";
@@ -122,6 +159,7 @@ function profile(id, midpoint, direction) {
     finish,
     cathedral,
     municipal,
+    sucre,
     backX,
     backZ: bolivar ? bolivarFront : backZ,
     bollards: plaza ? "stone" : municipal ? "iron" : null,
@@ -130,14 +168,23 @@ function profile(id, midpoint, direction) {
 
 // Offset arms meet at the corner of the same block. Reverse arms swap sides.
 function corner(p, a, b, outer) {
-  const width = (side) => side.half + (outer ? side.width : 0);
-  const from = shift(p, normal(a.d), width(a.left));
-  const to = shift(p, normal(b.d), -width(b.right));
+  const from = streetOffset(p, a.d, a.left, 1, outer);
+  const to = streetOffset(p, b.d, b.right, -1, outer);
   const det = cross(a.d, b.d);
   if (Math.abs(det) < 0.14) return mix(from, to, 0.5);
   const delta = [to[0] - from[0], to[1] - from[1]];
   const along = cross(delta, b.d) / det;
   return shift(from, a.d, Math.max(-8, Math.min(8, along)));
+}
+
+function streetOffset(p, d, side, sign, outer = false) {
+  const edge = outer ? side.backX : side.curbX;
+  const n = normal(d);
+  const width =
+    side.curbX && edge
+      ? (edge(p[1]) - p[0]) / n[0]
+      : sign * (side.half + (outer ? side.width : 0));
+  return shift(p, n, width);
 }
 
 const seminaryRampHalf = seminaryRamp.width / 2;
@@ -169,12 +216,16 @@ export function streetPlan(ways) {
         ? corderoStations
         : way.id === "337277957"
           ? westBolivarStations
-          : way.id === "337277951"
-            ? rampStations
-            : way.id === "567060339"
-              ? [22.85]
-              : null;
-    const axis = way.id === "337277957" ? 0 : 1;
+          : way.id === sucreWest
+            ? southSucreStations
+            : way.id === sucreEast
+              ? eastSucreStations
+              : way.id === "337277951"
+                ? rampStations
+                : way.id === aguirreRoad
+                  ? aguirreStations
+                  : null;
+    const axis = ["337277957", sucreWest, sucreEast].includes(way.id) ? 0 : 1;
     const points = profileStations
       ? projected.flatMap((p, i) => {
           if (!i) return [p];
@@ -198,45 +249,56 @@ export function streetPlan(ways) {
       const middle = mix(a.p, b.p, 0.5);
       const left = profile(way.id, middle, d),
         right = profile(way.id, middle, reverse);
-      const from = { d, left, right, length },
-        to = { d: reverse, left: right, right: left, length };
+      left.wayId = right.wayId = way.id;
+      const from = { d, left, right, length, wayId: way.id },
+        to = { d: reverse, left: right, right: left, length, wayId: way.id };
       a.arms.push(from);
       b.arms.push(to);
       const finish =
-        way.id === "567060342" && middle[0] < -70.8
+        way.id === sucreWest && middle[0] < flowerTransition
           ? "plaza"
           : way.id === "337277957"
             ? "bolivar-setts"
-            : "setts";
-      edges.push([from, to, finish]);
+            : way.id === aguirreRoad
+              ? "aguirre-setts"
+              : left.sucre
+                ? "sucre-setts"
+                : "setts";
+      edges.push([from, to, finish, way.id]);
     }
   }
 
-  function face(collection, points, finish, level) {
+  function face(collection, points, finish, level, wayId) {
     const clipped = clipToSite(points);
     if (clipped.length >= 3)
-      collection.push({ points: clipped, finish, level });
+      collection.push({ points: clipped, finish, level, wayId });
   }
   function walk(
     points,
     curb,
     backs,
-    { finish, cathedral, bollards, municipal, backX },
+    { finish, cathedral, bollards, municipal, sucre, backX, wayId },
   ) {
     const count = walks.length;
     const ramp =
-      backX === seminaryEast &&
+      backX === seminaryEast
+        ? seminaryRamp
+        : backX === aguirreEastFront
+          ? aguirreGarageRamp
+          : null;
+    const rampHalf = ramp?.width / 2;
+    const onRamp =
+      ramp &&
       curb.length === 2 &&
-      Math.abs((curb[0][1] + curb[1][1]) / 2 - seminaryRamp.z) <
-        seminaryRampHalf + seminaryRamp.flare;
+      Math.abs((curb[0][1] + curb[1][1]) / 2 - ramp.z) < rampHalf + ramp.flare;
     let curbLevel;
-    if (ramp) {
+    if (onRamp) {
       const inset = curb.map((p, i) => {
         const q = backs[i];
         return mix(
           p,
           q,
-          seminaryRamp.depth / Math.hypot(q[0] - p[0], q[1] - p[1]),
+          Math.min(1, ramp.depth / Math.hypot(q[0] - p[0], q[1] - p[1])),
         );
       });
       const [a, b] = curb;
@@ -246,11 +308,7 @@ export function streetPlan(ways) {
       curbLevel = ([, z]) => {
         const flare = Math.max(
           0,
-          Math.min(
-            1,
-            (Math.abs(z - seminaryRamp.z) - seminaryRampHalf) /
-              seminaryRamp.flare,
-          ),
+          Math.min(1, (Math.abs(z - ramp.z) - rampHalf) / ramp.flare),
         );
         return (
           roadHeight + 0.014 + (sidewalkHeight - roadHeight - 0.014) * flare
@@ -262,14 +320,19 @@ export function streetPlan(ways) {
         const depth = Math.abs(cross([dx, dz], delta)) / Math.sqrt(length2);
         const atCurb = curbLevel([0, a[1] + t * dz]);
         return (
-          atCurb +
-          (sidewalkHeight - atCurb) * Math.min(1, depth / seminaryRamp.depth)
+          atCurb + (sidewalkHeight - atCurb) * Math.min(1, depth / ramp.depth)
         );
       };
-      face(walks, [a, b, inset[1], inset[0]], finish, level);
-      face(walks, [inset[0], inset[1], backs[1], backs[0]], finish);
+      face(walks, [a, b, inset[1], inset[0]], finish, level, wayId);
+      face(
+        walks,
+        [inset[0], inset[1], backs[1], backs[0]],
+        finish,
+        undefined,
+        wayId,
+      );
     } else {
-      face(walks, points, finish);
+      face(walks, points, finish, undefined, wayId);
     }
     if (walks.length === count) return;
     const lip = curb.map((p, i) => {
@@ -284,6 +347,7 @@ export function streetPlan(ways) {
       finish,
       bollards,
       municipal,
+      sucre,
       level: curbLevel,
     });
     if (finish === "park") parkEdge.push(...curb);
@@ -293,12 +357,12 @@ export function streetPlan(ways) {
     if (arms.length === 1) {
       const [a] = arms;
       a.l = {
-        curb: shift(p, normal(a.d), a.left.half),
-        back: shift(p, normal(a.d), a.left.half + a.left.width),
+        curb: streetOffset(p, a.d, a.left, 1),
+        back: streetOffset(p, a.d, a.left, 1, true),
       };
       a.r = {
-        curb: shift(p, normal(a.d), -a.right.half),
-        back: shift(p, normal(a.d), -a.right.half - a.right.width),
+        curb: streetOffset(p, a.d, a.right, -1),
+        back: streetOffset(p, a.d, a.right, -1, true),
       };
       continue;
     }
@@ -310,6 +374,8 @@ export function streetPlan(ways) {
       const b = arms[(i + 1) % arms.length];
       const tip = corner(p, a, b, false),
         back = corner(p, a, b, true);
+      if (a.left.curbX && a.left.curbX === b.right.curbX)
+        tip[0] = a.left.curbX(tip[1]);
       if (a.left.backX && a.left.backX === b.right.backX)
         back[0] = a.left.backX(back[1]);
       if (a.left.backZ && a.left.backZ === b.right.backZ)
@@ -344,10 +410,25 @@ export function streetPlan(ways) {
       );
     });
     const flowerCrossing = p[0] < -102 && p[1] > 100 && p[1] < 106;
-    face(carriageways, junction, flowerCrossing ? "plaza" : "setts");
+    const wayId = arms.every((arm) => arm.wayId === arms[0].wayId)
+      ? arms[0].wayId
+      : undefined;
+    face(
+      carriageways,
+      junction,
+      flowerCrossing ? "plaza" : "setts",
+      undefined,
+      wayId,
+    );
   }
-  for (const [a, b, finish] of edges) {
-    face(carriageways, [a.l.curb, b.r.curb, b.l.curb, a.r.curb], finish);
+  for (const [a, b, finish, wayId] of edges) {
+    face(
+      carriageways,
+      [a.l.curb, b.r.curb, b.l.curb, a.r.curb],
+      finish,
+      undefined,
+      wayId,
+    );
     for (const [start, end, surface] of [
       [a.l, b.r, a.left],
       [a.r, b.l, a.right],
@@ -359,6 +440,32 @@ export function streetPlan(ways) {
         surface,
       );
     }
+  }
+  const sharedStreet = ways.find(({ id }) => id === aguirrePedestrian);
+  if (sharedStreet) {
+    const axis = sharedStreet.p.map(sitePoint).reverse();
+    const continuation = ways.find(({ id }) => id === padreAguirreSouth);
+    const end = continuation ? Math.max(...continuation.p.map((p) => sitePoint(p)[1])) : axis.at(-1)[1];
+    const [nw, , , sw] = carmenNave(ways);
+    const naveWall = (z) => nw[0] + (z - nw[1]) / (sw[1] - nw[1]) * (sw[0] - nw[0]);
+    const west = [[-112.62, axis[0][1]], [-112.65, 106], [-111.97, 123.7],
+      [-111.8, 132], [-110.0, 163.5], [-109.86, end]];
+    const east = [
+      ...axis.slice(0, 2).map(([x, z]) => [x + 3.14, z]),
+      [-104.02, 126.75],
+      [-101.02, 128.42],
+      [nw ? naveWall(130.7) - 0.02 : -99.6, 130.7],
+      [sw ? sw[0] + 0.19 : -98.6, axis.at(-1)[1]],
+      ...(continuation ? [[-101.11, 168.48], [-100.4, end]] : []),
+    ];
+    face(
+      walks,
+      [...west, ...east.reverse()],
+      "aguirre-pedestrian",
+      // The shared paving takes precedence over the western Sucre corner walk.
+      (p) => sidewalkLevel(p) + 0.005,
+      sharedStreet.id,
+    );
   }
   function blockBoundary(points, x, z) {
     const unique = [...new Map(points.map((p) => [p.join("/"), p])).values()];
@@ -372,7 +479,8 @@ export function streetPlan(ways) {
     -52,
     cathedralCenter,
   );
-  return { carriageways, walks, curbs, parkBoundary, cathedralBoundary };
+  const crossings = [...floresCrossings, ...iceCrossings].map((crossing) => ({ ...crossing, ramps: curbRampSite(curbs, crossing) }));
+  return { carriageways, walks, curbs, parkBoundary, cathedralBoundary, crossings };
 }
 
 // The flower market is a nearly flush shared surface. The approach rises to
@@ -385,19 +493,25 @@ export function sidewalkLevel([x, z]) {
 
 export function streetCrossings(ways) {
   const crossings = [
-    { center: [3.85, 100.2], across: [1, -0.04], half: 2.45, park: true },
-    { center: [-5.5, 107.6], across: [0.06, -1], half: 2.45 },
+    ...floresCrossings,
     { center: [4.83, 117.1], across: [1, -0.07], half: 2.65 },
     { center: [102.35, 122.0], across: [1, -0.08], half: 2.65 },
     { center: [-107.96, 97.5], across: [1, 0.04], half: 2.6 },
-    { center: [-5.72, -0.04], across: [0, 1], half: 2.62 },
+    ...iceCrossings,
     { center: [-119.09, -0.6], across: [-0.038, 1], half: 2.64 },
+    { center: [-106.65, -0.47], across: [0.014, 0.9999], half: 2.64 },
+    {
+      center: [-112.25, 6.25],
+      across: [0.998, -0.06],
+      half: 2.64,
+      marking: "line",
+    },
   ];
   for (const way of ways.filter((w) => w.t.footway === "crossing")) {
     const points = way.p.map(sitePoint);
     const a = points[0],
       b = points.at(-1);
-    if (way.id === "1296513972") continue;
+    if (way.id === "1296513972" || iceCrossings.some(({ osm }) => osm === way.id)) continue;
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (len < 2 || len > 12) continue;
     const fromPark = (p) => Math.hypot(p[0] - 49, p[1] - 55);

@@ -1,8 +1,13 @@
+import { buildSucreFrontage } from "./sucre-frontage.js";
+import { buildCarmenScene } from "./carmen-scene.js";
 import * as T from "three";
 import { buildMunicipalBlock } from "./municipal-block.js";
 import { buildBolivarBlock } from "./bolivar-block.js";
 import { buildWestBolivar } from "./bolivar-west.js";
 import { buildSanLuis } from "./san-luis.js";
+import { buildAguirreFrontage } from "./aguirre-frontage.js";
+import { buildCathedralRear } from "./cathedral-rear.js";
+import { buildCathedralSides } from "./cathedral-sides.js";
 import {
   buildCorderoFrontage,
   canonigosEnd,
@@ -39,8 +44,8 @@ export function heritageBuilders({
     const c = Math.cos(yaw),
       s = Math.sin(yaw);
     const point = (u, y, v) => [x + c * u + s * v, y, z - s * u + c * v];
-    function block(u, y, v, w, h, d, col, kind) {
-      box(...point(u, y, v), w, h, d, col, yaw, kind);
+    function block(u, y, v, w, h, d, col, kind, essential = false) {
+      box(...point(u, y, v), w, h, d, col, yaw, kind, essential);
     }
     function arch(u, y, v, w, h, col, fill, depth = 0.25) {
       opening(...point(u, y, v), w, h, yaw, col, fill, depth);
@@ -121,7 +126,7 @@ export function heritageBuilders({
       for (let j = 0; j <= n; j++)
         block(start + (j * length) / n, y + 0.51, v, 0.095, 0.79, 0.1, col);
     }
-    return { point, block, arch, bay, window, circle, line, rail };
+    return { point, block, arch, bay, window, circle, line, rail, yaw };
   }
   function finial(x, y, z, size = 0.48) {
     cylinder(x, y + 0.12, z, size * 0.86, 0.24, edge, 12);
@@ -742,7 +747,21 @@ export function heritageBuilders({
     poly,
     tris,
   });
+  const sucre = buildSucreFrontage({
+    facade,
+    box,
+    cylinder,
+    roof,
+    poly,
+    tris,
+    beam,
+  });
   return {
+    carmen: buildCarmenScene({ facade, add, box, cylinder, tris, beam, ball }),
+    aguirre: buildAguirreFrontage({ facade, poly, tris, box, beam }),
+    cathedralRear: buildCathedralRear({ facade, poly, tris, beam }),
+    cathedralSides: buildCathedralSides({ facade, add, cylinder, tris, beam, ball }),
+    sucre,
     seminary,
     oldChurch,
     municipal,

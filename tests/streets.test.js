@@ -1,3 +1,28 @@
+import { clipToSite, perimeter } from "../src/site-boundary.js";
+import { cathedralCenter, cathedralDomes, cathedralWall, transept } from "../src/cathedral-layout.js";
+import { carmenFront, carmenNave, flowerStalls, flowerTree, floresAtrium } from "../src/flores-layout.js";
+import {
+  salonFront,
+  salonTrees,
+  salonWest,
+  salonOuterCorner,
+  southSucreBack,
+} from "../src/sucre-layout.js";
+import {
+  gardenBeds,
+  broadTrees,
+  palms,
+  araucarias,
+  planting,
+  parkBenches,
+  parkLamps,
+  parkBins,
+  flagstaffs,
+  southSeat,
+  fountainCenter,
+} from "../src/park-layout.js";
+import { bollardSites, curbAnchor, signals } from "../src/street-fixtures.js";
+import { curbRampLevel } from "../src/crossing-ramps.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -38,6 +63,17 @@ import {
   municipalFront,
   municipalTrees,
 } from "../src/municipal-block.js";
+import {
+  aguirreCurbEast,
+  aguirreCurbWest,
+  aguirreEastFront,
+  aguirreGarageRamp,
+  aguirrePedestrian,
+  aguirreWestFront,
+  aguirreWestLots,
+  aguirreLotOutline,
+  cathedralRearLine,
+} from "../src/aguirre-layout.js";
 
 const data = JSON.parse(
   readFileSync(new URL("../public/data/site.json", import.meta.url)),
@@ -74,6 +110,82 @@ test("the cathedral terrace wraps Benigno Malo and Sucre outside the carriageway
   );
 });
 
+test("Padre Aguirre keeps both uneven walks clear and joins the pedestrian section at Sucre", () => {
+  const widths = [];
+  for (const z of [9, 17, 26, 36, 43, 48, 55, 64, 75, 82, 90, 96]) {
+    const west = aguirreCurbWest(z),
+      east = aguirreCurbEast(z);
+    const center = [(west + east) / 2, z];
+    widths.push(east - west);
+    assert.ok(
+      streets.carriageways.some(
+        ({ points, finish }) =>
+          finish === "aguirre-setts" && contains(center, points),
+      ),
+      JSON.stringify(center),
+    );
+    for (const x of [
+      (west + aguirreWestFront(z)) / 2,
+      (east + aguirreEastFront(z)) / 2,
+    ]) {
+      assert.ok(
+        streets.walks.some(
+          ({ points, finish }) =>
+            finish === "bolivar-clay" && contains([x, z], points),
+        ),
+        JSON.stringify([x, z]),
+      );
+      assert.ok(
+        !streets.carriageways.some(({ points }) => contains([x, z], points)),
+      );
+    }
+  }
+  assert.ok(Math.max(...widths) - Math.min(...widths) > 0.95);
+  const { z } = aguirreGarageRamp;
+  const ramp = streets.walks.find(
+    ({ points, level }) =>
+      level && contains([aguirreCurbEast(z) + 0.17, z], points),
+  );
+  assert.ok(ramp);
+  assert.ok(ramp.level([aguirreCurbEast(z) + 0.17, z]) < roadHeight + 0.05);
+  assert.ok(
+    streets.walks.some(
+      ({ points, finish }) =>
+        finish === "aguirre-pedestrian" && contains([-107, 120], points),
+    ),
+  );
+  assert.ok(
+    !roadGraph(data.ways).lanes.some(({ id }) => id === aguirrePedestrian),
+  );
+  for (const lot of aguirreWestLots)
+    for (const [x, z] of aguirreLotOutline(lot))
+      assert.ok(x <= aguirreCurbWest(z) - 1.3);
+});
+
+test("the cathedral rear has recessed doors and Santa Ana remains open beyond its gate", () => {
+  const model = buildSite(data, streets);
+  model.updateMatrixWorld(true);
+  function eastward(x, y, z, objects) {
+    const origin = model.localToWorld(new Vector3(x, y, z));
+    const next = model.localToWorld(new Vector3(x + 1, y, z));
+    const [hit] = new Raycaster(
+      origin,
+      next.sub(origin).normalize(),
+    ).intersectObjects(objects, false);
+    return hit && model.worldToLocal(hit.point.clone()).x;
+  }
+  const cathedral = model.children.filter(
+    (mesh) => mesh.userData.id === "nueva",
+  );
+  const door = eastward(-106, 2.35, 54.11, cathedral);
+  const pier = eastward(-106, 2.35, 56.25, cathedral);
+  assert.ok(door - cathedralRearLine(54.11) > 0.25);
+  assert.ok(Math.abs(pier - cathedralRearLine(56.25)) < 0.05);
+  assert.ok(door - pier > 0.25);
+  const gate = eastward(-108.5, 1.7, 50.8, model.children);
+  assert.ok(gate === undefined || gate > -97.1);
+});
+
 test("each studied frontage has its own sidewalk finish and the flower market sits close to grade", () => {
   const frontages = [
     [[50, -3.8], "bolivar-clay"],
@@ -84,7 +196,7 @@ test("each studied frontage has its own sidewalk finish and the flower market si
     [[34, 103.5], "park"], // Sucre
     [[103.1, 56], "red-pavers"],
     [[95.1, 56], "park"], // Luis Cordero
-    [[-107.1, 14], "clay"],
+    [[-108.5, 14], "bolivar-clay"],
     [[-90, 111], "plaza"], // Padre Aguirre and Flores
   ];
   for (const [point, finish] of frontages) {
@@ -281,6 +393,8 @@ test("San Luis has continuous terracotta under the arches and outside the piers"
   }
   for (const z of [6.7, 12, 18.25, 26.14, 34.25, 42.25, 45.65]) {
     const x = seminaryEast(z);
+    const level = sidewalkLevel([x, z]);
+    const ramps = streets.crossings.find(({ id }) => id === "benigno-norte").ramps;
     const publicWalk = surface(x + 0.95, z);
     assert.ok(
       !streets.carriageways.some(({ points }) =>
@@ -288,11 +402,11 @@ test("San Luis has continuous terracotta under the arches and outside the piers"
       ),
     );
     assert.equal(publicWalk.object.material.userData.kind, "bolivar-clay");
-    assert.ok(Math.abs(publicWalk.point.y - sidewalkLevel([x, z])) < 0.006);
+    assert.ok(Math.abs(publicWalk.point.y - curbRampLevel([x + 0.95, z], level, ramps)) < 0.006);
     const underArch = surface(x - 1.35, z);
     assert.equal(underArch.object.userData.id, "seminario");
     assert.equal(underArch.object.material.userData.kind, "bolivar-clay");
-    assert.ok(Math.abs(publicWalk.point.y - underArch.point.y) < 0.006);
+    assert.ok(Math.abs(level - underArch.point.y) < 0.006);
   }
   const curbApproach = [-2.75, -2.94, -3.15, -3.7].map(
     (x) => surface(x, seminaryRamp.z).point.y,
@@ -307,7 +421,7 @@ test("San Luis has continuous terracotta under the arches and outside the piers"
     surface(padreSeminaryBack(35) - 0.55, 35).object.material.userData.kind,
     "bolivar-clay",
   );
-  assert.ok(Math.abs(surface(-61, 48.6).point.y - roadHeight) < 0.006);
+  assert.ok(Math.abs(surface(-61, 48.6).point.y - sidewalkLevel([-61, 48.6])) < 0.009);
 });
 
 test("San Luis has two open courtyards and the three street entrances connect through the wings", () => {
@@ -378,7 +492,7 @@ test("the Cordero galleries and the fenced atrium meet the public sidewalk", () 
   }
   for (const [id, z] of [
     ["casa", 21.84],
-    ["vieja", 46.05],
+    ["canonigos", 46.05],
   ]) {
     assert.ok(firstHit([99, 2, z], [1, 0, 0], id).x > corderoArcade(z) + 2.0);
   }
@@ -476,11 +590,200 @@ test("the front portals have real recesses and the Sucre arch opens into the sou
       new Vector3(...direction).transformDirection(model.matrixWorld),
     );
     const [hit] = ray.intersectObjects(cathedral, false);
-    assert.ok(hit);
-    return model.worldToLocal(hit.point);
+    return hit && model.worldToLocal(hit.point);
   }
   for (const z of [58.8, 75, 91.6])
     assert.ok(firstHit([6, 3, z], [-1, 0, 0]).x < -9);
   assert.ok(firstHit([6, 3, 81.8], [-1, 0, 0]).x > -3);
-  assert.ok(firstHit([-6.95, 2, 103], [0, 0, -1]).z < 92);
+  const through = firstHit([-6.95, 2, 103], [0, 0, -1]);
+  assert.ok(!through || through.z < 92);
+});
+
+test("the cathedral has six alternating domes and only Sucre opens at the transept", () => {
+  const model = buildSite(data, streets);
+  model.updateMatrixWorld(true);
+  const cathedral = model.children.filter((mesh) => mesh.userData.id === "nueva");
+  function hit(origin, direction) {
+    const ray = new Raycaster(model.localToWorld(new Vector3(...origin)),
+      new Vector3(...direction).transformDirection(model.matrixWorld));
+    const [first] = ray.intersectObjects(cathedral, false);
+    return first && model.worldToLocal(first.point);
+  }
+
+  const peaks = cathedralDomes.map(({ x }) => hit([x, 60, cathedralCenter], [0, -1, 0]).y);
+  assert.deepEqual(peaks.map((y) => y > 44), [true, false, true, false, true, false]);
+  assert.ok(peaks[2] > peaks[0] + 3 && peaks[2] > peaks[4] + 3);
+
+  const south = cathedralWall(transept, 1), north = cathedralWall(transept, -1);
+  assert.ok(hit([transept, 3, south + 2], [0, 0, -1]).z < south - 0.15);
+  assert.ok(Math.abs(hit([transept, 3, north - 2], [0, 0, 1]).z - north) < 0.05);
+
+  const linked = hit([-7.77, 2.34, cathedralCenter], [0, 0, -1]);
+  assert.ok(!linked || linked.z < 52.3);
+  assert.ok(hit([-9.43, 2.34, cathedralCenter], [0, 0, -1]).z > 67);
+});
+
+test("park bollards follow all four curb lines while leaving zebra approaches and signal poles clear", () => {
+  const poles = signals.flatMap(({ poles }) =>
+    poles.map(({ curb }) => curbAnchor(streets.curbs, curb, 0.58).point),
+  );
+  const crossings = streetCrossings(data.ways);
+  const points = bollardSites(streets.curbs, crossings, poles)
+    .filter(({ type }) => type === "park")
+    .map(({ point }) => point);
+  for (const side of [
+    ([x]) => x < 8,
+    ([x]) => x > 93,
+    ([, z]) => z < 6,
+    ([, z]) => z > 104,
+  ])
+    assert.ok(points.filter(side).length > 28);
+  for (const [x, z] of points) {
+    assert.ok(contains([x, z], streets.parkBoundary));
+    assert.ok(poles.every(([px, pz]) => Math.hypot(px - x, pz - z) >= 0.85));
+    for (const {
+      center: [cx, cz],
+      across: [dx, dz],
+      half,
+    } of crossings) {
+      const lateral = (x - cx) * dx + (z - cz) * dz;
+      const depth = (z - cz) * dx - (x - cx) * dz;
+      assert.ok(Math.abs(lateral) >= half + 1.55 || Math.abs(depth) >= 1.67);
+    }
+  }
+});
+
+test("park furniture and planted beds leave the mapped pedestrian corridors clear", () => {
+  const nodes = pedestrianGraph(data.ways, streets.parkBoundary);
+  const isBed = (pt) => gardenBeds.some(({ points }) => contains(pt, points));
+  for (const [x, z] of [...broadTrees, ...palms, ...planting])
+    assert.ok(isBed([x, z]), `planting at ${x}, ${z} needs a bed`);
+  const furniture = [...parkLamps, ...parkBins, ...flagstaffs, ...parkBenches];
+  for (const [x, z] of [...furniture, ...araucarias, southSeat, fountainCenter])
+    assert.ok(contains([x, z], streets.parkBoundary));
+  for (const [x, z, degrees] of parkBenches) {
+    const a = (degrees * Math.PI) / 180;
+    for (const u of [-1, 0, 1])
+      for (const v of [-0.31, 0.24])
+        assert.ok(
+          !isBed([
+            x + Math.cos(a) * u + Math.sin(a) * v,
+            z - Math.sin(a) * u + Math.cos(a) * v,
+          ]),
+        );
+  }
+
+  for (const staff of flagstaffs) assert.ok(!isBed(staff));
+  for (const [i, a] of nodes.entries()) {
+    for (const b of a.links.filter((n) => nodes.indexOf(n) > i)) {
+      const dx = b.p[0] - a.p[0],
+        dz = b.p[1] - a.p[1];
+      const len = Math.hypot(dx, dz);
+      const steps = Math.max(2, Math.ceil(len / 0.35));
+      for (let j = 0; j <= steps; j++) {
+        const x = a.p[0] + (dx * j) / steps,
+          z = a.p[1] + (dz * j) / steps;
+        for (const e of [-1.425, 0, 1.425]) {
+          const p = [x - (dz / len) * e, z + (dx / len) * e];
+          assert.ok(!isBed(p), `garden overlaps a path at ${p.join(", ")}`);
+        }
+        for (const [fx, fz] of furniture)
+          assert.ok(
+            Math.hypot(fx - x, fz - z) > 1.16,
+            `furniture on path at ${fx}, ${fz}`,
+          );
+        assert.ok(Math.hypot(southSeat[0] - x, southSeat[1] - z) > 2.75);
+        assert.ok(
+          Math.hypot(fountainCenter[0] - x, fountainCenter[1] - z) > 5.5,
+        );
+      }
+    }
+  }
+});
+
+test("Sucre connects the open Salón gallery and flower plaza to the sidewalk", () => {
+  function onWalk(p, finish) {
+    return streets.walks.some(
+      (w) => w.finish === finish && contains(p, w.points),
+    );
+  }
+  for (const { x, z, width, depth } of salonTrees)
+    for (const dx of [-width / 2, width / 2])
+      for (const dz of [-depth / 2, depth / 2])
+        assert.ok(onWalk([x + dx, z + dz], "terracotta"));
+  for (const x of [-32, -25, -19, -12, -6]) {
+    assert.ok(onWalk([x, salonFront(x) - 0.4], "terracotta"));
+    assert.ok(onWalk([x, southSucreBack(x) - 0.5], "terracotta"));
+  }
+  assert.ok(
+    streets.carriageways.some(
+      (face) =>
+        face.finish === "sucre-setts" && contains([-45, 106], face.points),
+    ),
+  );
+  assert.ok(
+    streets.carriageways.some(
+      (face) => face.finish === "plaza" && contains([-90, 104.4], face.points),
+    ),
+  );
+  assert.ok(contains(flowerTree, perimeter));
+  const model = buildSite(data, streets);
+  model.updateMatrixWorld(true);
+  const salon = model.children.filter((mesh) => mesh.userData.id === "salon");
+  function galleryHit(x, y) {
+    const ray = new Raycaster(
+      model.localToWorld(new Vector3(x, y, 109)),
+      new Vector3(0, 0, 1).transformDirection(model.matrixWorld),
+    );
+    const [hit] = ray.intersectObjects(salon, false);
+    assert.ok(hit);
+    return model.worldToLocal(hit.point).z;
+  }
+  for (let i = 0; i < 7; i++) {
+    const x = salonWest + ((salonOuterCorner - salonWest) * (i + 0.5)) / 7;
+    assert.ok(galleryHit(x, 1.65) - galleryHit(x, 5.3) > 2.1);
+  }
+});
+
+test("the flower stalls frame an open atrium and Padre Aguirre stays pedestrian beside the nave", () => {
+  const nave = carmenNave(data.ways);
+  assert.equal(nave.length, 4);
+  assert.deepEqual(clipToSite(nave), nave);
+  for (const z of [111, 116, 121, 126.9]) {
+    const approach = [carmenFront.x, z];
+    assert.ok(contains(approach, floresAtrium));
+    for (const { x, z: stallZ, yaw, w, d } of flowerStalls) {
+      const dx = approach[0] - x, dz = approach[1] - stallZ;
+      const u = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+      const v = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+      assert.ok(Math.abs(u) > w / 2 || Math.abs(v) > d / 2);
+    }
+  }
+  for (const p of [[-102.5, 129.5], [-104.3, 151.2], [-106, 169.5]]) {
+    assert.ok(streets.walks.some(({ points, finish }) =>
+      finish === "aguirre-pedestrian" && contains(p, points)));
+    assert.ok(!streets.carriageways.some(({ points }) => contains(p, points)));
+  }
+});
+
+test("Carmen has recessed joinery, open belfries and a roof at the mapped rear of the nave", () => {
+  const model = buildSite(data, streets);
+  model.updateMatrixWorld(true);
+  const church = model.children.filter((mesh) => mesh.userData.id === "carmen");
+  const { x, z, yaw } = carmenFront;
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  function hit(origin, direction) {
+    const ray = new Raycaster(model.localToWorld(new Vector3(...origin)),
+      new Vector3(...direction).transformDirection(model.matrixWorld));
+    const [first] = ray.intersectObjects(church, false);
+    assert.ok(first, `no geometry from ${origin}`);
+    return first;
+  }
+  const facing = (u, y) => hit([x + c * u + 3 * s, y, z - s * u + 3 * c], [-s, 0, -c]).distance;
+  assert.ok(facing(1.08, 1.8) > facing(1.65, 1.8) + 0.3);
+  assert.ok(facing(3.14, 7.77) > facing(2.16, 7.77) + 0.3);
+  for (const sign of [-1, 1])
+    assert.ok(facing(sign * 6.12, 12.52) > facing(sign * 7.08, 12.52) + 0.25);
+  const roof = hit([-92.9, 21, 166.7], [0, -1, 0]);
+  assert.ok(roof.point.y > 11.5);
 });

@@ -1,4 +1,29 @@
+import { curbRampFaces, curbRampLevel, curbRampStations } from "./crossing-ramps.js";
+import {
+  salonTrees,
+  cathedralSucreTrees,
+  sucreWayIds,
+} from "./sucre-layout.js";
+import { floresAtrium, flowerPlanters, flowerPlanterTrees, flowerTree, padreAguirreSouth } from "./flores-layout.js";
+import { lawnLevel, parkDetails } from "./park-details.js";
+import {
+  araucarias,
+  broadTrees,
+  flagstaffs,
+  fountainCenter,
+  gardenBeds,
+  insideBed,
+  palms,
+  parkBenches,
+  parkBins,
+  parkCenter,
+  parkLamps,
+  planting,
+  plantingDrifts,
+  southSeat,
+} from "./park-layout.js";
 import * as T from "three";
+import { bollardSites, curbAnchor, signals } from "./street-fixtures.js";
 import {
   perimeter,
   clipToSite,
@@ -7,7 +32,24 @@ import {
   isSection,
 } from "./site-boundary.js";
 import { heritageBuilders } from "./heritage.js";
+import {
+  cathedralCenter,
+  cathedralLanding,
+  cathedralNorthPortal,
+  cathedralSouthPortal,
+} from "./cathedral-layout.js";
+import { santaAnaPaving } from "./benigno-layout.js";
+import { buildSantaAnaPlanters } from "./santa-ana.js";
+import { buildBenignoFurniture } from "./benigno-furniture.js";
+import { buildCathedralRoofs } from "./cathedral-roofs.js";
+import { cathedralRose } from "./cathedral-rose.js";
 import { westBolivarWayIds } from "./bolivar-west-frontage.js";
+import {
+  aguirreCurbEast,
+  aguirrePedestrian,
+  aguirreWestWayIds,
+  santaAnaEntrance,
+} from "./aguirre-layout.js";
 import { bolivarWayIds, gobernacionEast } from "./bolivar-frontage.js";
 import { municipalTrees, municipalWayIds } from "./municipal-block.js";
 import {
@@ -25,7 +67,6 @@ import {
   streetPlan,
   streetCrossings,
   sidewalkLevel,
-  cathedralCenter,
 } from "./streets.js";
 export const wind = { phase: { value: 0 }, strength: { value: 0.025 } };
 let rnd;
@@ -39,6 +80,15 @@ const materials = new Map(),
   fixed = [],
   obj = new T.Object3D();
 let landmark = "";
+function identify(id, build) {
+  const previous = landmark;
+  landmark = id;
+  try {
+    build();
+  } finally {
+    landmark = previous;
+  }
+}
 const q = new T.Quaternion(),
   up = new T.Vector3(0, 1, 0);
 function mat(col, kind = "plain") {
@@ -51,11 +101,13 @@ function mat(col, kind = "plain") {
       depthWrite: kind !== "canopy",
       roughness: 0.91,
       flatShading: kind === "leaf",
+      ...(kind === "water" ? { roughness: 0.23, metalness: 0.14 } : {}),
     });
     m.userData.kind = kind;
     m.userData.wettable = [
       "paving",
       "setts",
+      "sucre-setts",
       "plaza-setts",
       "andesite",
       "sidewalk",
@@ -63,6 +115,8 @@ function mat(col, kind = "plain") {
       "red-pavers",
       "bolivar-clay",
       "bolivar-setts",
+      "aguirre-setts",
+      "santa-ana-setts",
     ].includes(kind);
     if (["#484d51", "#535651", "#fcf0cb"].includes(col)) {
       m.emissive.set("#ffc383");
@@ -107,28 +161,77 @@ function mat(col, kind = "plain") {
      float mask=1.-smoothstep(.22,1.2,max(fwidth(sheet.x),fwidth(sheet.y)));
      float roll=cos(6.2831853*sheet.x),lip=smoothstep(.76,.98,fract(sheet.y));
      diffuseColor.rgb*=1.+mask*(.17*roll-.12*lip+.19*(hashp(floor(sheet))-.5));`
+        : kind === "santa-ana-brick"
+          ? `vec2 course=uv/vec2(.274,.091);
+    course.x+=mod(floor(course.y),2.)*.5;
+    vec2 p=min(fract(course),1.-fract(course));
+    float detail=max(fwidth(course.x),fwidth(course.y));
+    float seam=1.-smoothstep(.045,.094+detail*.35,min(p.x,p.y));
+    float cell=hashp(floor(course));
+    float grit=hashp(floor(uv*92.));
+    float fade=1.-smoothstep(.22,1.24,detail);
+    diffuseColor.rgb *= 1.+fade*((cell-.5)*.40+(grit-.5)*.095);
+    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.61+vec3(.126,.114,.091),seam*fade*.79);`
+        : kind === "santa-ana-setts"
+          ? `vec2 grid=uv/vec2(.36,.23);
+    grid.x+=mod(floor(grid.y),2.)*.5;
+    vec2 p=min(fract(grid),1.-fract(grid));
+    float detail=max(fwidth(grid.x),fwidth(grid.y));
+    float seam=1.-smoothstep(.022,.070+.22*detail,min(p.x,p.y));
+    float fade=1.-smoothstep(.27,1.27,detail);
+    float stone=hashp(floor(grid));
+    float grit=hashp(floor(uv*31.));
+    diffuseColor.rgb*=.98+fade*((stone-.5)*.32+seam*.16+(grit-.5)*.16);`
+        : kind === "vault-brick"
+          ? `vec2 course=uv/vec2(.48,.26);
+    course.x+=mod(floor(course.y),2.)*.5;
+    vec2 edge=min(fract(course),1.-fract(course));
+    float detail=max(fwidth(course.x),fwidth(course.y));
+    float seam=1.-smoothstep(.038,.105+.15*detail,min(edge.x,edge.y));
+    diffuseColor.rgb*=1.+(1.-smoothstep(.28,1.18,detail))*(.26*(hashp(floor(course))-.5)+.16*seam);`
         : kind === "brick" || kind === "ashlar" || kind === "paving"
           ? `uv/=vec2(${kind === "ashlar" ? "1.18,.62" : kind === "brick" ? ".68,.30" : "1.2,.72"}); uv.x+=mod(floor(uv.y),2.)*.5;
     vec2 edge=min(fract(uv),1.-fract(uv)); vec2 aa=fwidth(uv);
     float mortar=1.-smoothstep(.035,.09+max(aa.x,aa.y)*.35,min(edge.x,edge.y)); float fade=1.-smoothstep(.45,1.6,max(aa.x,aa.y));
     diffuseColor.rgb*=1.+fade*((hashp(floor(uv))-.5)*.28 + mortar*${kind === "brick" ? ".26" : "-.28"});`
-          : [
-                "terracotta",
-                "sidewalk",
-                "setts",
-                "red-pavers",
-                "bolivar-clay",
-                "bolivar-setts",
-              ].includes(kind)
-            ? `${["terracotta", "bolivar-clay", "bolivar-setts"].includes(kind) ? "uv=mat2(.7071,.7071,-.7071,.7071)*uv;" : ""}
-    uv/=vec2(${kind === "terracotta" ? ".47,.47" : kind === "sidewalk" ? ".64,.56" : kind === "red-pavers" ? ".28,.16" : kind === "bolivar-clay" ? ".39,.39" : kind === "bolivar-setts" ? ".66,.42" : ".55,.32"});
-    ${["setts", "red-pavers", "bolivar-setts"].includes(kind) ? "uv.x+=mod(floor(uv.y),2.)*.5;" : ""}
+          : kind === "sucre-setts"
+            ? `vec2 setts=mat2(.81915,.57358,-.57358,.81915)*uv/vec2(.51,.34);
+    setts.x+=.5*mod(floor(setts.y),2.);
+    vec2 p=min(fract(setts),1.-fract(setts));
+    float footprint=max(fwidth(setts.x),fwidth(setts.y));
+    float fade=1.-smoothstep(.21,.98,footprint);
+    float joint=1.-smoothstep(.085,.16+footprint*.27,min(p.x,p.y));
+    float stone=hashp(floor(setts))-.5;
+    diffuseColor.rgb *= .99+fade*(stone*.26-joint*.23+.10*(hashp(floor(uv*9.))-.5));`
+            : [
+                  "terracotta",
+                  "sidewalk",
+                  "setts",
+                  "red-pavers",
+                  "bolivar-clay",
+                  "bolivar-setts",
+                  "aguirre-setts",
+                ].includes(kind)
+              ? `${["terracotta", "bolivar-clay", "bolivar-setts", "aguirre-setts"].includes(kind) ? "uv=mat2(.7071,.7071,-.7071,.7071)*uv;" : ""}
+    uv/=vec2(${kind === "terracotta" ? ".47,.47" : kind === "sidewalk" ? ".64,.56" : kind === "red-pavers" ? ".28,.16" : kind === "bolivar-clay" ? ".39,.39" : kind === "bolivar-setts" ? ".66,.42" : kind === "aguirre-setts" ? ".53,.36" : ".55,.32"});
+    ${["setts", "red-pavers", "bolivar-setts", "aguirre-setts"].includes(kind) ? "uv.x+=mod(floor(uv.y),2.)*.5;" : ""}
     vec2 edge=min(fract(uv),1.-fract(uv)); vec2 aa=fwidth(uv);
     float seam=1.-smoothstep(.022,.06+max(aa.x,aa.y)*.3,min(edge.x,edge.y));
     float fade=1.-smoothstep(.32,1.2,max(aa.x,aa.y));
-    diffuseColor.rgb*=1.+fade*(.16*(hashp(floor(uv))-.5)+seam*${kind === "setts" || kind === "bolivar-setts" ? "-.18" : kind === "red-pavers" || kind === "bolivar-clay" ? ".11" : ".42"});`
-            : kind === "municipal-marble"
-              ? `vec2 grid=mat2(.7071,.7071,-.7071,.7071)*uv/.91;
+    diffuseColor.rgb*=1.+fade*(.16*(hashp(floor(uv))-.5)+seam*${["setts", "bolivar-setts", "aguirre-setts"].includes(kind) ? "-.18" : kind === "red-pavers" || kind === "bolivar-clay" ? ".11" : ".42"});`
+              : kind === "carmen-plaster"
+                ? `float age=sin(uv.x*.65+sin(uv.y*1.9))*.025;
+    float mottling=(hashp(floor(uv*vec2(13.,15.)))-.5)*(1.-smoothstep(.01,.07,max(fwidth(uv.x),fwidth(uv.y))));
+    diffuseColor.rgb *= .985 + age + mottling*.067;`
+              : kind === "limewash" || kind === "rubble"
+                ? `float detail=max(fwidth(uv.x),fwidth(uv.y));
+    vec2 coarse=floor(uv*vec2(4.,7.));
+    float ageing=.07*sin(uv.x*1.2+sin(uv.y*2.6))+.052*sin(uv.x*7.+uv.y*13.);
+    float grit=hashp(coarse)*.16-.08;
+    ${kind === "rubble" ? "float stone=sin(uv.x*28.+sin(uv.y*19.))*cos(uv.y*46.+sin(uv.x*15.)); grit+=.27*smoothstep(.01,.21,stone);" : ""}
+    diffuseColor.rgb *= .98+ageing+(1.-smoothstep(.05,.29,detail))*grit;`
+                : kind === "municipal-marble"
+                  ? `vec2 grid=mat2(.7071,.7071,-.7071,.7071)*uv/.91;
     vec2 edge=min(fract(grid),1.-fract(grid));
     float detail=max(fwidth(grid.x),fwidth(grid.y));
     float fade=1.-smoothstep(.32,1.26,detail);
@@ -137,25 +240,25 @@ function mat(col, kind = "plain") {
     float vein=sin(uv.x*4.7+uv.y*2.45+sin(uv.x*3.3)*1.1+sin(uv.y*6.0)*.63);
     float stripe=pow(abs(vein),14.)*.115;
     diffuseColor.rgb*=1.+fade*((stone-.5)*.45-.15*joint+stripe);`
-              : kind === "andesite"
-                ? `vec2 grid=uv/vec2(.66,.55);
+                  : kind === "andesite"
+                    ? `vec2 grid=uv/vec2(.66,.55);
     vec2 edge=min(fract(grid),1.-fract(grid));
     float detail=max(fwidth(grid.x),fwidth(grid.y));
     float fade=1.-smoothstep(.26,1.12,detail);
     float seam=1.-smoothstep(.025,.06+detail*.28,min(edge.x,edge.y));
     float stone=hashp(floor(grid));
     diffuseColor.rgb*=1.+fade*((stone-.5)*.26-.13*seam);`
-                : kind === "plaza-setts"
-                  ? `vec2 grid=mat2(.7071,.7071,-.7071,.7071)*uv/.46;
+                    : kind === "plaza-setts"
+                      ? `vec2 grid=mat2(.7071,.7071,-.7071,.7071)*uv/.46;
     vec2 tile=abs(fract(grid)-.5);
     float edge=max(tile.x,tile.y), detail=max(fwidth(grid.x),fwidth(grid.y));
     float seam=smoothstep(.46,.50,edge);
-    float inlay=1.-smoothstep(.126,.215,edge);
+    float inlay=1.-smoothstep(.102,.146,edge);
     float fade=1.-smoothstep(.22,.92,detail);
     diffuseColor.rgb*=1.+(hashp(floor(grid))-.5)*.24*fade-.16*seam*fade;
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.63,.57,.44),inlay*fade*.8);`
-                  : kind === "portal-stone"
-                    ? `vec2 block=uv/vec2(1.35,.91); block.x+=mod(floor(block.y),2.)*.5;
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.63,.57,.44),inlay*fade*.69);`
+                      : kind === "portal-stone"
+                        ? `vec2 block=uv/vec2(1.35,.91); block.x+=mod(floor(block.y),2.)*.5;
     vec2 edge=min(fract(block),1.-fract(block));
     float width=max(fwidth(block.x),fwidth(block.y));
     float joint=1.-smoothstep(.013,.037+width*.3,min(edge.x,edge.y));
@@ -163,28 +266,38 @@ function mat(col, kind = "plain") {
     float vein=pow(abs(sin(veinPhase)),9.)*.08-.03*sin(veinPhase*.7);
     float shade=(hashp(floor(block))-.5)*.18+vein-.1*joint;
     diffuseColor.rgb*=1.+(1.-smoothstep(.35,1.1,width))*shade;`
-                    : kind === "majolica"
-                      ? `vec2 tile=uv/.18;
+                        : kind === "water"
+                          ? `float wave=sin(wp.x*16.+sin(wp.z*8.)) * cos(wp.z*17.1+wp.x*9.3);
+    float fade=1.-smoothstep(.38,1.18,max(fwidth(wp.x),fwidth(wp.z))*16.);
+    diffuseColor.rgb *= .97 + .12*wave*fade;`
+                          : kind === "majolica"
+                            ? `vec2 tile=uv/.18;
     vec2 edge=min(fract(tile),1.-fract(tile));
     float scale=max(fwidth(tile.x),fwidth(tile.y));
     float joint=1.-smoothstep(.025,.072+scale*.25,min(edge.x,edge.y));
-    diffuseColor.rgb*=1.+(1.-smoothstep(.42,1.25,scale))*(.24*(hashp(floor(tile))-.5)+.22*joint);`
-                      : kind === "portal-blocks"
-                        ? `vec2 block=uv/vec2(.54,.235);
+    diffuseColor.rgb*=1.+(1.-smoothstep(.30,1.12,scale))*(.13*(hashp(floor(tile))-.5)+.11*joint);`
+                            : kind === "portal-blocks"
+                              ? `vec2 block=uv/vec2(.54,.235);
     block.x+=.5*mod(floor(block.y),2.);
     vec2 edge=min(fract(block),1.-fract(block));
     float scale=max(fwidth(block.x),fwidth(block.y));
     float mortar=1.-smoothstep(.026,.065+scale*.3,min(edge.x,edge.y));
     diffuseColor.rgb*=1.+(1.-smoothstep(.32,.94,scale))*(.32*(hashp(floor(block))-.5)-.24*mortar);`
-                        : kind === "leaf"
-                          ? `diffuseColor.rgb*=.89+.19*hashp(floor(wp.xz*3.));`
-                          : kind === "bark"
-                            ? `vec2 grain=uv*vec2(13.,6.);
+                              : kind === "lawn"
+                                ? `vec2 blades=uv*13.;
+    float fades=1.-smoothstep(.45,1.9,max(fwidth(blades.x),fwidth(blades.y)));
+    diffuseColor.rgb *= .91 + .18*hashp(floor(uv*1.35)) + .22*fades*(hashp(floor(blades))-.5);`
+                                : kind === "wood"
+                                  ? `diffuseColor.rgb *= 1.+.10*sin(uv.y*45.+sin(uv.x*3.)*.9);`
+                                  : kind === "leaf"
+                                    ? `diffuseColor.rgb*=.89+.19*hashp(floor(wp.xz*3.));`
+                                    : kind === "bark"
+                                      ? `vec2 grain=uv*vec2(13.,6.);
     grain.x+=sin(grain.y*.61)*.51;
     float scale=max(fwidth(grain.x),fwidth(grain.y));
     float light=step(.69,hashp(floor(grain)));
     diffuseColor.rgb*=1.+(1.-smoothstep(.3,1.2,scale))*(.36*light-.22*hashp(floor(grain*1.3)));`
-                            : ""
+                                      : ""
     }`,
           );
       };
@@ -193,10 +306,20 @@ function mat(col, kind = "plain") {
   }
   return materials.get(key);
 }
-function add(g, col, pos, scale = [1, 1, 1], yaw = 0, kind = "plain", rot) {
+function add(
+  g,
+  col,
+  pos,
+  scale = [1, 1, 1],
+  yaw = 0,
+  kind = "plain",
+  rot,
+  essential = false,
+) {
   const m = mat(col, kind),
-    key = g.uuid + m.uuid + landmark;
-  if (!batches.has(key)) batches.set(key, { g, m, matrices: [], id: landmark });
+    key = g.uuid + m.uuid + landmark + (essential ? "/essential" : "");
+  if (!batches.has(key))
+    batches.set(key, { g, m, matrices: [], id: landmark, essential });
   obj.position.set(...pos);
   obj.scale.set(...scale);
   obj.rotation.set(0, yaw, 0);
@@ -204,8 +327,8 @@ function add(g, col, pos, scale = [1, 1, 1], yaw = 0, kind = "plain", rot) {
   obj.updateMatrix();
   batches.get(key).matrices.push(obj.matrix.clone());
 }
-function box(x, y, z, w, h, d, col, yaw = 0, kind = "plain") {
-  add(boxG, col, [x, y, z], [w, h, d], yaw, kind);
+function box(x, y, z, w, h, d, col, yaw = 0, kind = "plain", essential = false) {
+  add(boxG, col, [x, y, z], [w, h, d], yaw, kind, undefined, essential);
 }
 function cylinder(x, y, z, r, h, col, segments = 16, top = 1) {
   const key = segments + "/" + top;
@@ -218,7 +341,7 @@ function ball(x, y, z, rx, ry, rz, col, kind = "plain", detail = 1) {
     spheres.set(detail, new T.IcosahedronGeometry(1, detail));
   add(spheres.get(detail), col, [x, y, z], [rx, ry, rz], rnd() * tau, kind);
 }
-function beam(a, b, r, col) {
+function beam(a, b, r, col, essential = false) {
   const v = new T.Vector3(...b).sub(new T.Vector3(...a));
   q.setFromUnitVectors(up, v.clone().normalize());
   add(
@@ -229,6 +352,7 @@ function beam(a, b, r, col) {
     0,
     "plain",
     q,
+    essential,
   );
 }
 function poly(pts, y, col, kind = "plain") {
@@ -275,9 +399,7 @@ const ivory = "#ecdbc0",
   stone = "#cba284",
   brick = "#b57656",
   shade = "#483e38",
-  wood = "#694737",
-  white = "#f3e7cd",
-  blue = "#a7c8e0";
+  wood = "#694737";
 function archGeom(rise) {
   const key = rise.toFixed(2);
   if (arches.has(key)) return arches.get(key);
@@ -399,7 +521,7 @@ function archivolt(x, z, yaw, r, spring, width, depth, colors) {
 const roseStone = ["#c39581", "#ca9c89", "#c09783", "#d2a897", "#bd8d7a"];
 const woodBronze = "#a68a58",
   doorGreen = "#273a3b";
-function cathedralPortal({ x, z, span, r, spring, top, southern = false }) {
+function cathedralPortal({ x, z, span, r, spring, top, end = 0 }) {
   const back = -10.6,
     depth = x - back,
     yaw = Math.PI / 2;
@@ -407,74 +529,33 @@ function cathedralPortal({ x, z, span, r, spring, top, southern = false }) {
   const pier = span / 2 - r;
   for (const side of [-1, 1]) {
     const columnZ = z + side * (r + pier / 2);
-    if (southern && side > 0) {
-      const wallEnd = z + span / 2,
-        sideX = -6.95,
-        sideR = 1.83,
-        sideSpring = 3.63;
-      vaultedHead(sideX, wallEnd, 0, sideR, sideSpring, top, pier);
-      archivolt(sideX, wallEnd, 0, sideR, sideSpring, 0.36, 0.14, roseStone);
-      for (const [a, b] of [
-        [back, sideX - sideR],
-        [sideX + sideR, x],
-      ]) {
-        box((a + b) / 2, top / 2, columnZ, b - a, top, pier, brick, 0, "brick");
-        box(
-          (a + b) / 2,
-          0.99,
-          columnZ,
-          b - a,
-          1.45,
-          pier + 0.1,
-          stone,
-          0,
-          "ashlar",
-        );
-      }
-    } else {
-      box(
-        back + depth / 2,
-        top / 2,
-        columnZ,
-        depth,
-        top,
-        pier,
-        brick,
-        0,
-        "brick",
-      );
-      box(
-        back + depth / 2,
-        0.99,
-        z + side * (r + 0.035),
-        depth,
-        1.45,
-        0.23,
-        stone,
-        0,
-        "ashlar",
-      );
-      box(
-        back + depth / 2,
-        spring - 0.18,
-        z + side * (r + 0.035),
-        depth,
-        0.29,
-        0.28,
-        stone,
-      );
-      // The interior cheeks catch light before it reaches the recessed door.
-      box(
-        back + depth / 2,
-        (spring + 1.65) / 2,
-        z + side * (r + 0.025),
-        depth - 0.04,
-        spring - 1.65,
-        0.08,
-        "#c69f87",
-        0,
-        "portal-stone",
-      );
+    const corner = side !== end ? null : end < 0 ? cathedralNorthPortal : cathedralSouthPortal;
+    const {
+      x: sideX, z: wallEnd, radius: sideR, spring: sideSpring,
+    } = corner ?? { x: -7.77, z: z + side * r, radius: 1.24, spring: 2.43 };
+    const inside = corner ? -side : side;
+    const wallYaw = inside > 0 ? Math.PI : 0;
+    vaultedHead(sideX, wallEnd, wallYaw, sideR, sideSpring, top, pier);
+    const stones = corner === cathedralNorthPortal
+      ? ["#b98971", "#bb8d76", "#a97762", "#c29880"] : roseStone;
+    archivolt(sideX, wallEnd, wallYaw, sideR, sideSpring, 0.28, 0.14, stones);
+    const threshold = [
+      [sideX - sideR, wallEnd],
+      [sideX + sideR, wallEnd],
+      [sideX + sideR, wallEnd + inside * pier],
+      [sideX - sideR, wallEnd + inside * pier],
+    ];
+    const level = corner
+      ? ([, pointZ]) => T.MathUtils.lerp(sidewalkHeight, cathedralLanding,
+        Math.abs(pointZ - wallEnd) / pier)
+      : cathedralLanding;
+    poly(threshold, level, "#b29176", "sidewalk");
+    for (const [a, b] of [
+      [back, sideX - sideR],
+      [sideX + sideR, x],
+    ]) {
+      box((a + b) / 2, top / 2, columnZ, b - a, top, pier, brick, 0, "brick");
+      box((a + b) / 2, 0.99, columnZ, b - a, 1.45, pier + 0.1, stone, 0, "ashlar");
     }
     const pierZ = z + side * (r + 0.37);
     box(
@@ -511,7 +592,7 @@ function cathedralPortal({ x, z, span, r, spring, top, southern = false }) {
   archivolt(x, z, yaw, r + 0.155, spring, 0.55, 0.12, roseStone);
   archivolt(x, z, yaw, r + 0.705, spring, 0.16, 0.24, ["#b88870"]);
 
-  const landing = sidewalkHeight + 0.12,
+  const landing = cathedralLanding,
     stepRise = 0.155;
   box(
     back + depth / 2,
@@ -520,9 +601,9 @@ function cathedralPortal({ x, z, span, r, spring, top, southern = false }) {
     depth,
     landing,
     2 * r,
-    "#a69b8a",
+    "#b29176",
     0,
-    "setts",
+    "sidewalk",
   );
   const doorRadius = r * 0.39,
     doorSpring = spring - 0.95;
@@ -640,232 +721,54 @@ function cathedralPortal({ x, z, span, r, spring, top, southern = false }) {
   }
 }
 
+function cathedralBelfry(x, z) {
+  const floor = 31.57, spring = 34.32, top = 37.63;
+  const r = 2.03;
+  for (let i = 0; i < 4; i++) {
+    const yaw = i * Math.PI / 2;
+    const w = i % 2 ? 13 : 14;
+    const n = (i % 2 ? 14 : 13) / 2;
+    const [dx, dz] = [Math.sin(yaw), Math.cos(yaw)];
+    const f = [x + dx * n, z + dz * n];
+    const mouth = Array.from({ length: 21 }, (_, k) => {
+      const a = Math.PI * (1 - k / 20);
+      return [r * Math.cos(a), spring + r * Math.sin(a)];
+    });
+    const outline = [[-w / 2, floor], [-r, floor], ...mouth, [r, floor],
+      [w / 2, floor], [w / 2, top], [-w / 2, top]];
+    const body = new T.ExtrudeGeometry(new T.Shape(outline.map((p) => new T.Vector2(...p))),
+      { bevelEnabled: false, depth: 0.84 });
+    add(body, brick, [f[0] - dx * 0.84, 0, f[1] - dz * 0.84], [1, 1, 1], yaw, "brick");
+    archivolt(f[0], f[1], yaw, r, spring, 0.27, 0.18, roseStone);
+    for (const sign of [-1, 1])
+      box(f[0] + dz * sign * (r + 0.12), (floor + spring) / 2,
+        f[1] - dx * sign * (r + 0.12), 0.26, spring - floor, 0.35, stone, yaw, "ashlar");
+    for (let u = -w / 2 + 0.22; u < w / 2; u += 0.47)
+      box(f[0] + dz * u + dx * 0.19, top - 0.48, f[1] - dx * u + dz * 0.19,
+        0.19, 0.24, 0.38, stone, yaw);
+    for (let u = -r + 0.12; u < r; u += 0.29)
+      box(f[0] + dz * u - dx * 0.25, floor + 0.42, f[1] - dx * u - dz * 0.25,
+        0.041, 0.90, 0.052, "#4c4841", yaw);
+    box(f[0] - dx * 0.25, floor + 0.81, f[1] - dz * 0.25,
+      2 * r, 0.055, 0.054, "#4c4841", yaw);
+  }
+  for (const [y, width, depth, h] of [
+    [31.52, 14.67, 13.72, 0.38], [37.65, 14.66, 13.70, 0.35], [37.91, 15.03, 14.04, 0.25],
+  ]) box(x, y, z, width, h, depth, stone, 0, "ashlar");
+}
+
 function cathedral() {
   landmark = "nueva";
   const z = cathedralCenter;
-  box(-56.05, 8, z, 90.9, 16, 47, brick, 0, "brick");
-  box(-49.4, 17, z, 72.8, 12, 31, brick, 0, "brick");
-  const apseX = -85.5,
-    apseR = 15.45;
-  cylinder(apseX, 18.9, z, apseR, 12.65, brick, 48);
-  cylinder(apseX, 24.9, z, apseR + 0.42, 0.76, stone, 48);
-  cylinder(apseX, 26.64, z, apseR, 2.79, "#a48366", 48, 0.56);
-  for (let j = 0; j <= 8; j++) {
-    const a = (-Math.PI * j) / 8,
-      dx = Math.sin(a),
-      dz = Math.cos(a);
-    opening(
-      apseX + dx * apseR,
-      17.3,
-      z + dz * apseR,
-      2.65,
-      5.55,
-      a,
-      stone,
-      shade,
-      0.35,
-    );
-  }
-  roof(-48.4, z, 75.8, 33, 22.8, 6, "#92785f");
-  for (const side of [-1, 1]) {
-    const sz = z + side * 23.6,
-      yaw = side === 1 ? 0 : Math.PI;
-    for (let i = 0; i < 7; i++) {
-      const x = -94 + i * 12.7;
-      box(x, 9, sz, 1.65, 18, 1.6, stone);
-      box(x, 3, sz, 2.3, 5.8, 2.15, brick, 0, "brick");
-      opening(x + 5.8, 2.1, sz, 4.9, 10.3, yaw, stone);
-      box(x + 5.8, 7, sz + side * 0.46, 0.23, 8, 0.15, ivory);
-      opening(x + 5.8, 17, z + side * 15.6, 4.3, 5.7, yaw, stone);
-    }
-    for (const [y, d] of [
-      [1, 48.2],
-      [13.5, 48],
-      [16, 48.8],
-      [22, 32],
-    ])
-      box(
-        y === 1 ? -56.3 : y === 22 ? -47 : -52,
-        y,
-        z,
-        y === 1 ? 91.4 : y === 22 ? 79 : 100,
-        0.65,
-        d,
-        stone,
-      );
-    roof(-53, z + side * 19.2, 93, 8.7, 16.2, 2.8, "#b7805d");
-  }
-  // Cross-vaults terminate in rounded masonry gables on the long side elevations.
-  for (const side of [-1, 1]) {
-    const yaw = side === 1 ? 0 : Math.PI;
-    for (let i = 0; i < 7; i++) {
-      const x = -93 + i * 12.65;
-      for (const [sz, y, r, depth] of [
-        [z + side * 23.75, 15, 6.3, 8],
-        [z + side * 15.8, 22.1, 6.3, 14],
-      ]) {
-        if (i === 0 && y > 20) continue;
-        const end = sz - side * depth,
-          pts = [];
-        for (let k = 0; k < 18; k++) {
-          const a = (Math.PI * k) / 18,
-            b = (Math.PI * (k + 1)) / 18;
-          const A = [x + r * Math.cos(a), y + r * 0.88 * Math.sin(a), sz],
-            B = [x + r * Math.cos(b), y + r * 0.88 * Math.sin(b), sz],
-            C = [B[0], B[1], end],
-            D = [A[0], A[1], end];
-          pts.push(A, B, C, A, C, D);
-          tris([[x, y, sz], B, A], brick, "brick");
-          beam(A, B, 0.52, stone);
-        }
-        tris(pts, "#a18368", "roof");
-        for (const j of [-1, 0, 1])
-          opening(
-            x + j * 1.35,
-            y - 0.1,
-            sz + side * 0.12,
-            1.12,
-            j === 0 ? 3.75 : 2.8,
-            yaw,
-            stone,
-            shade,
-            0.22,
-          );
-        const px = x + r;
-        cylinder(px, y + 2, sz, 0.77, 4, brick, 8);
-        cylinder(px, y + 4.85, sz, 1, 1.9, stone, 6, 0);
-      }
-    }
-    const sx = -56,
-      sz = z + side * 24.2;
-    box(sx, 12.25, sz, 13, 24.5, 1.8, brick, 0, "brick");
-    opening(sx, 1, sz + side * 0.95, 8.4, 11.3, yaw, stone, wood);
-    opening(sx, 13, sz + side * 0.95, 9.15, 14.4, yaw, stone, shade, 0.5);
-    for (const dx of [-1, 1])
-      opening(
-        sx + dx * 2.1,
-        13.5,
-        sz + side * 1.54,
-        3.4,
-        6.5,
-        yaw,
-        ivory,
-        shade,
-        0.1,
-      );
-    const disc = new T.CircleGeometry(2.85, 32);
-    disc.rotateY(yaw);
-    add(disc, ivory, [sx, 22.3, sz + side * 1.55]);
-    for (let k = 0; k < 10; k++) {
-      const a = (k * tau) / 10;
-      add(
-        disc,
-        shade,
-        [sx + 1.95 * Math.cos(a), 22.3 + 1.95 * Math.sin(a), sz + side * 1.58],
-        [0.22, 0.22, 0.22],
-      );
-    }
-  }
-  for (const [x, r, base] of [
-    [-82, 8.6, 28],
-    [-58, 10.9, 32],
-    [-32, 8.6, 28],
-  ]) {
-    cylinder(x, base - 4, z, r * 1.13, 9, brick, 32);
-    cylinder(x, base + 0.2, z, r * 1.11, 1, stone, 32);
-    cylinder(x, base + 3.1, z, r, 5.5, "#eee6d7", 32);
-    for (let j = 0; j < 16; j++) {
-      const a = (j * tau) / 16,
-        dx = Math.sin(a),
-        dz = Math.cos(a);
-      if (x === -58)
-        opening(
-          x + dx * r * 1.11,
-          base - 6.4,
-          z + dz * r * 1.11,
-          2.7,
-          4.95,
-          a,
-          stone,
-          shade,
-          0.26,
-        );
-      opening(
-        x + dx * r * 0.98,
-        base + 1,
-        z + dz * r * 0.98,
-        1.55,
-        3.25,
-        a,
-        white,
-        "#484d51",
-        0.16,
-      );
-    }
-    cylinder(x, base + 6, z, r * 1.06, 0.85, white, 48);
-    const spring = base + 6.3,
-      H = r * 1.15;
-    const profile = [];
-    for (let k = 0; k <= 22; k++) {
-      const a = ((k / 22) * Math.PI) / 2;
-      profile.push(new T.Vector2(Math.cos(a) * r, Math.sin(a) * H));
-    }
-    add(new T.LatheGeometry(profile, 64), blue, [x, spring, z]);
-    for (let j = 0; j < 8; j++) {
-      const a = (j * tau) / 8;
-      let prev;
-      for (let k = 0; k <= 11; k++) {
-        const b = ((k / 11) * Math.PI) / 2,
-          p = [
-            x + r * 1.013 * Math.cos(b) * Math.sin(a),
-            spring + H * Math.sin(b),
-            z + r * 1.013 * Math.cos(b) * Math.cos(a),
-          ];
-        if (prev) beam(prev, p, 0.68, "#336fa9");
-        prev = p;
-      }
-    }
-    const t = spring + H;
-    cylinder(x, t + 0.35, z, 1.9, 0.7, white);
-    cylinder(x, t + 2, z, 1.42, 2.8, white, 12);
-    for (let j = 0; j < 8; j++) {
-      const a = (j * tau) / 8;
-      opening(
-        x + 1.4 * Math.sin(a),
-        t + 0.76,
-        z + 1.4 * Math.cos(a),
-        0.72,
-        2.25,
-        a,
-        white,
-        "#484d51",
-        0.1,
-      );
-    }
-    cylinder(x, t + 3.55, z, 1.73, 0.42, ivory, 16);
-    cylinder(x, t + 4.65, z, 1.59, 1.8, blue, 12, 0.12);
-    beam([x, t + 5.25, z], [x, t + 7.45, z], 0.17, "#a77b3f");
-    beam([x, t + 6.73, z - 0.6], [x, t + 6.73, z + 0.6], 0.16, "#a77b3f");
-  }
+  // The interior cores end behind the open street and clerestory joinery.
+  box(-56.05, 7.7, z, 90.9, 15.4, 41.7, brick, 0, "brick");
+  box(-51.83, 19.32, z, 78.96, 7.88, 26.3, brick, 0, "brick");
+  heritage.cathedralRear.streetWall();
+  heritage.cathedralRear.apse(-85.5, z, 15.45);
+  heritage.cathedralSides();
+  buildCathedralRoofs({ add, cylinder, tris, opening, beam })();
   for (const sz of [58.8, 91.2]) {
-    box(-10, 34.2, sz, 14, 7, 13, brick, 0, "brick");
-    for (const y of [33.2, 37.7]) box(-10, y, sz, 14.9, 0.7, 14.1, stone);
-    for (const a of [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2]) {
-      const dx = Math.sin(a),
-        dz = Math.cos(a),
-        radius = Math.abs(dx) > 0.5 ? 7.1 : 6.6;
-      opening(
-        -10 + dx * radius,
-        31.6,
-        sz + dz * radius,
-        5.4,
-        5.75,
-        a,
-        stone,
-        shade,
-        0.32,
-      );
-    }
+    cathedralBelfry(-10, sz);
     const southern = sz > z;
     const span = southern ? 13.8 : 13;
     const center = southern ? sz + 0.4 : sz;
@@ -877,11 +780,11 @@ function cathedral() {
       r: 3.42,
       spring: 6.4,
       top: 12.1,
-      southern,
+      end: southern ? 1 : -1,
     });
     for (const [y, w] of [
       [12.1, 14.1],
-      [15, 14.4],
+      [16.95, 14.4],
       [23, 14.4],
       [29.6, 14.8],
       [31.4, 15.2],
@@ -894,46 +797,43 @@ function cathedral() {
       opening(-10 + off, 18, sz + 6.65, 3.55, 7.4, 0, stone);
       opening(-10 + off, 18, sz - 6.65, 3.55, 7.4, Math.PI, stone);
     }
+    for (const off of [-0.93, 0.93])
+      opening(-2.89, 12.82, sz + off, 1.78, 3.36, Math.PI / 2,
+        "#b69985", "#504943", 0.13);
     for (let j = 0; j < 7; j++)
       box(-2.48, 28.3, sz - 5 + j * 1.65, 0.65, 1.45, 0.42, stone);
   }
   const front = -2.15;
   cathedralPortal({ x: front, z, span: 20, r: 6.08, spring: 8.25, top: 17 });
   box(-6.375, 21.5, z, 8.45, 9, 20, brick, 0, "brick");
-  function disc(r, x, c) {
-    const geom = new T.CircleGeometry(r, 48);
-    geom.rotateY(Math.PI / 2);
-    add(geom, c, [x, 21, z]);
-  }
-  disc(4.65, -1.7, stone);
-  disc(3.88, -1.61, shade);
-  for (let j = 0; j < 12; j++) {
-    let a = (j * tau) / 12;
-    beam(
-      [-1.53, 21, z],
-      [-1.53, 21 + 3.76 * Math.sin(a), z + 3.76 * Math.cos(a)],
-      0.23,
-      ivory,
-    );
-  }
-  disc(0.85, -1.45, stone);
+  cathedralRose({ add, beam }, -1.98, 21.42, z, Math.PI / 2, 3.8);
   box(-5.8, 26.9, z, 7.2, 3.5, 20, brick, 0, "brick");
-  box(-5.8, 28.8, z, 7.8, 0.65, 20.6, stone);
-  const ring = new T.TorusGeometry(0.82, 0.115, 5, 18);
-  ring.rotateY(Math.PI / 2);
-  for (const [radius, count, scale] of [
-    [2.9, 14, 0.74],
-    [1.57, 10, 0.54],
-  ])
-    for (let j = 0; j < count; j++) {
-      const a = (tau * j) / count;
-      add(
-        ring,
-        ivory,
-        [-1.47, 21 + radius * Math.sin(a), z + radius * Math.cos(a)],
-        [scale, scale, scale],
-      );
-    }
+  box(-5.8, 28.67, z, 7.8, 0.41, 20.6, stone);
+  box(-5.8, 28.97, z, 8.1, 0.24, 20.8, "#c3a48a");
+  box(-6.0, 29.095, z, 7.75, 0.032, 19.86, "#ae9276", 0, "paving");
+  for (const [r, w, relief, col] of [
+    [6.2, 0.27, 0.22, ["#bea18a"]],
+    [6.56, 0.38, 0.18, roseStone],
+    [7.03, 0.19, 0.24, ["#cba789"]],
+  ]) {
+    archivolt(-2.06, z, Math.PI / 2, r, 19.57, w, relief, col);
+    for (const side of [-1, 1])
+      box(-2.0, 18.28, z + side * (r + w / 2), 0.26, 2.58, w, col[0], 0, "ashlar");
+  }
+  box(-1.89, 16.13, z, 0.56, 0.17, 4.75, "#bfa386", 0, "ashlar");
+  ball(-1.76, 16.63, z, 0.30, 0.39, 0.38, "#baa287");
+  ball(-1.64, 17.06, z, 0.22, 0.24, 0.24, "#cbb69a");
+  for (const side of [-1, 1]) {
+    ball(-1.75, 16.55, z + side * 1.28, 0.27, 0.38, 0.33, "#bea88c");
+    ball(-1.89, 16.83, z + side * 1.60, 0.21, 0.44, 0.17, "#c8af92");
+    ball(-1.64, 16.94, z + side * 1.12, 0.16, 0.16, 0.15, "#ccba9d");
+  }
+  // The stone figures sit on the centre of the bridge between the towers.
+  box(-3.17, 29.33, z, 1.36, 0.49, 2.3, stone, 0, "ashlar");
+  for (const [dz, y, h, r] of [[-0.28, 30.62, 2.1, 0.46], [0.39, 30.23, 1.37, 0.31]]) {
+    cylinder(-3.15, y, z + dz, r, h, "#d2c4ac", 10, 0.57);
+    ball(-3.16, y + h * 0.57, z + dz, r * 0.48, r * 0.59, r * 0.48, "#c9bca5");
+  }
   for (const sz of [58.8, 91.2]) {
     box(-10, 38.03, sz, 13.6, 0.3, 12.8, "#9c795c");
     for (const d of [-1, 1]) {
@@ -1102,7 +1002,8 @@ function shadowDisc() {
 }
 function tree(x, z, h, conifer = false) {
   const shadowGeo = shadowDisc();
-  add(shadowGeo, "#788054", [x, 0.515, z], [h * 0.26, 1, h * 0.27]);
+  if (!conifer)
+    add(shadowGeo, "#788054", [x, 0.515, z], [h * 0.26, 1, h * 0.27]);
   const bark = "#77644c";
   cylinder(x, h * 0.27, z, h * 0.025, h * 0.54, bark, 8, 0.7);
   if (conifer) {
@@ -1216,116 +1117,58 @@ function strip(a, b, w, y, col, kind = "plain") {
     kind,
   );
 }
-function park(ways, boundary) {
+function gradedPaving(points, base, ramps, color, kind) {
+  const pieces = curbRampFaces(points, ramps);
+  if (pieces.length === 1 && pieces[0] === points) return poly(points, base, color, kind);
+  for (const piece of pieces)
+    poly(piece, (point) => curbRampLevel(point, typeof base === "number" ? base : base(point), ramps), color, kind);
+}
+
+function park(ways, boundary, ramps) {
   landmark = "parque";
-  poly(boundary, sidewalkHeight - 0.015, parkPaving, "andesite");
-  function openSouthApron([x, z], radius = 14.65) {
-    const dx = x - 54.6;
-    if (Math.abs(dx) >= radius) return [x, z];
-    return [x, Math.min(z, 103.5 - Math.sqrt(radius ** 2 - dx ** 2))];
-  }
-  const cx = 48.1,
-    cz = 53.4,
-    corners = [
-      [9, 11],
-      [47, 9],
-      [89, 12],
-      [92, 53],
-      [92, 99],
-      [50, 102],
-      [10, 97],
-      [8, 54],
-    ];
-  for (let j = 0; j < 8; j++) {
-    const a = corners[j],
-      b = corners[(j + 1) % 8],
-      toward = (a, b, t) => a.map((n, i) => n + (b[i] - n) * t);
-    let u = toward(a, b, 0.065),
-      v = toward(b, a, 0.065);
-    const inner = (t) => {
-      const dx = t[0] - cx,
-        dz = t[1] - cz,
-        r = Math.hypot(dx, dz);
-      return [cx + (dx / r) * 13.2, cz + (dz / r) * 13.2];
-    };
-    // Round the ends of the parterres and insert a narrow curving garden walk.
-    const roundBed = (pts) => {
-      const shape = new T.Shape();
-      const last = pts.at(-1);
-      shape.moveTo((last[0] + pts[0][0]) / 2, (last[1] + pts[0][1]) / 2);
-      pts.forEach((p, i) => {
-        const next = pts[(i + 1) % pts.length];
-        const before = toward(p, pts[(i + pts.length - 1) % pts.length], 0.12),
-          after = toward(p, next, 0.12);
-        shape.lineTo(...before);
-        shape.quadraticCurveTo(...p, ...after);
-      });
-      return shape.getPoints(6).map((v) => [v.x, v.y]);
-    };
-    const mid = toward(u, v, 0.5),
-      ridge = new T.QuadraticBezierCurve(
-        new T.Vector2(...toward(inner(u), u, 0.54)),
-        new T.Vector2(...toward(inner(mid), mid, 0.91)),
-        new T.Vector2(...toward(inner(v), v, 0.6)),
-      )
-        .getPoints(9)
-        .map((v) => [v.x, v.y]);
-    const inside = ridge.map((p) => toward(p, [cx, cz], 0.04)),
-      outside = ridge.map((p) => toward(p, [cx, cz], -0.04));
-    for (const bed of [
-      [inner(u), ...inside, inner(v)],
-      [u, v, ...outside.toReversed()],
-    ]) {
-      const outline = roundBed(bed);
-      // Let the two south parterres terminate against the paved semicircle.
-      const lawn =
-        j === 4 || j === 5
-          ? outline.flatMap((p, i) => {
-              const end = outline[(i + 1) % outline.length];
-              const count = Math.max(1, Math.ceil(separation(p, end) / 1.45));
-              return Array.from({ length: count }, (_, k) =>
-                openSouthApron(mixPoint(p, end, k / count)),
-              );
-            })
-          : outline;
-      poly(lawn, 0.4, pick(["#84945b", "#8b9c63", "#829259"]));
-      for (let k = 0; k < lawn.length; k++) {
-        const next = lawn[(k + 1) % lawn.length];
-        if (Math.hypot(next[0] - lawn[k][0], next[1] - lawn[k][1]) > 0.04)
-          strip(lawn[k], next, 0.24, 0.43, "#bbaa8f");
-      }
-    }
-    const plantingAllowed = (p) =>
-      Math.min(...ridge.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1]))) > 2 &&
-      Math.hypot(p[0] - 71, p[1] - 20) > 4.1 &&
-      Math.hypot(p[0] - 48, p[1] - 12) > 5.2;
-    for (let k = 0; k < 4; k++) {
-      let edge = toward(u, v, 0.15 + rnd() * 0.7),
-        pt = toward(inner(edge), edge, 0.28 + rnd() * 0.62);
-      if (
-        Math.hypot(pt[0] - 71, pt[1] - 20) > 6 &&
-        Math.hypot(pt[0] - 48, pt[1] - 12) > 7 &&
-        plantingAllowed(pt)
-      )
-        tree(...openSouthApron(pt, 17.2), 8 + rnd() * 5.7);
-    }
-    for (let k = 0; k < 19; k++) {
-      const t = toward(u, v, rnd()),
-        pt = toward(inner(t), t, rnd() * 0.75 + 0.18);
-      if (plantingAllowed(pt))
-        ball(
-          pt[0],
-          0.78,
-          openSouthApron(pt, 15.4)[1],
-          0.63,
-          0.5,
-          0.72,
-          pick(greens),
-          "leaf",
-          1,
-        );
+  gradedPaving(boundary, sidewalkHeight - 0.015, ramps, parkPaving, "andesite");
+  const [cx, cz] = parkCenter;
+  const {
+    parkBorder,
+    parkGarden,
+    parkBench,
+    parkLantern,
+    parkBin,
+    parkBroadTree,
+    parkPlant,
+    parkGazebo,
+    parkFountain,
+    parkSouthSeating,
+  } = parkDetails({
+    add,
+    box,
+    ball,
+    beam,
+    cylinder,
+    poly,
+    strip,
+    tris,
+    pick,
+    rnd,
+  });
+  const planted = (x, z) =>
+    gardenBeds.some(({ points }) => insideBed([x, z], points));
+  for (const bed of gardenBeds) parkGarden(bed);
+  for (const [x, z, h, r, form] of broadTrees) parkBroadTree(x, z, h, r, form);
+  for (const [x, z, r, form] of planting)
+    if (planted(x, z)) parkPlant(x, z, r, form);
+  for (const [a, b, r, form] of plantingDrifts) {
+    const steps = Math.ceil(separation(a, b) / (r * 1.24));
+    for (let j = 0; j <= steps; j++) {
+      const [x, z] = mixPoint(a, b, j / steps);
+      if (planted(x, z)) parkPlant(x, z, r * (0.84 + 0.19 * rnd()), form);
     }
   }
+  for (const [x, z, h] of palms) palm(x, z, h);
+  for (const [x, z, a] of parkBenches) parkBench(x, z, a);
+  for (const [x, z, a, heads] of parkLamps) parkLantern(x, z, a, heads);
+  for (const [x, z] of parkBins) parkBin(x, z);
+
   const clipPark = polygonClipper(boundary);
   for (const w of ways.filter(
     (w) =>
@@ -1350,65 +1193,17 @@ function park(ways, boundary) {
         0.18,
       );
       if (path.length >= 3)
-        poly(path, sidewalkHeight + 0.003, "#c4c2ba", "andesite");
+        gradedPaving(path, sidewalkHeight + 0.003, ramps, "#c4c2ba", "andesite");
     }
   }
-  for (let i = 0; i < 16; i++) {
-    const a = ((i + 0.5) * tau) / 16,
-      x = cx + Math.sin(a) * 12.5,
-      z = cz + Math.cos(a) * 12.5;
-    box(x, 0.96, z, 2.8, 0.3, 0.62, wood, a);
-    box(
-      x + Math.sin(a) * 0.31,
-      1.38,
-      z + Math.cos(a) * 0.31,
-      2.8,
-      0.48,
-      0.14,
-      wood,
-      a,
-    );
-    for (const side of [-1, 1])
-      box(
-        x + Math.cos(a) * side,
-        0.65,
-        z - Math.sin(a) * side,
-        0.18,
-        0.6,
-        0.48,
-        shade,
-        a,
-      );
-    if (i % 2 === 0) {
-      const lx = cx + Math.sin(a) * 15,
-        lz = cz + Math.cos(a) * 15;
-      cylinder(lx, 2.2, lz, 0.13, 3.7, shade, 8, 0.6);
-      for (const sign of [-1, 1]) {
-        const x = lx + sign * 1.04 * Math.cos(a),
-          z = lz - sign * 1.04 * Math.sin(a);
-        beam([lx, 4.08, lz], [x, 4.08, z], 0.13, "#4c6254");
-        cylinder(x, 3.96, z, 0.36, 0.27, "#46564b", 6, 0.25);
-        cylinder(x, 3.61, z, 0.2, 0.46, "#fcf0cb", 6, 1.52);
-      }
-    }
-  }
-  // The araucarias rise from the central planted island inside the pedestrian ring.
-  cylinder(cx, 0.52, cz, 9.7, 0.42, "#a99c83", 8);
-  cylinder(cx, 0.76, cz, 9.25, 0.14, "#78834d", 8);
-  for (const [dx, dz, h] of [
-    [-5.6, -4.6, 18.7],
-    [5.1, -5.2, 19.9],
-    [-5.7, 4.5, 20.2],
-    [5.3, 5.1, 18.1],
-    [-0.4, -7.8, 21.3],
-    [7.65, 0.25, 17.4],
-    [0.2, 7.8, 19.4],
-    [-7.7, 0.1, 21.8],
-  ])
-    tree(cx + dx, cz + dz, h, true);
-  palm(68, 89, 12.5);
-  palm(18, 68, 11.8);
-  palm(82, 32, 10.9);
+  // Low enclosure aligned with the OSM walkway, with eight araucarias.
+  const island = Array.from({ length: 40 }, (_, i) => [
+    cx + Math.sin((i * tau) / 40) * 9.32,
+    cz + Math.cos((i * tau) / 40) * 9.15,
+  ]);
+  poly(island, lawnLevel - 0.015, "#73844e", "lawn");
+  parkBorder(island, lawnLevel, false);
+  for (const [x, z, h] of araucarias) tree(x, z, h, true);
   const gazebo = ways
     .find((w) => w.id === "1271376411")
     .p.slice(0, -1)
@@ -1421,30 +1216,10 @@ function park(ways, boundary) {
     (Math.min(...gazebo.map((p) => p[1])) +
       Math.max(...gazebo.map((p) => p[1]))) /
     2;
-  cylinder(gx, 0.65, gz, 4.33, 0.8, "#b4a38d", 8);
-  cylinder(gx, 1.12, gz, 4.15, 0.23, stone, 8);
-  for (let i = 0; i < 8; i++) {
-    const a = (i * tau) / 8,
-      b = ((i + 1) * tau) / 8,
-      x = gx + 3.7 * Math.sin(a),
-      z = gz + 3.7 * Math.cos(a);
-    cylinder(x, 2.82, z, 0.1, 3.48, "#415756", 8);
-    if (i !== 4)
-      beam(
-        [x, 2, z],
-        [gx + 3.7 * Math.sin(b), 2, gz + 3.7 * Math.cos(b)],
-        0.12,
-        "#415756",
-      );
-  }
-  cylinder(gx, 4.73, gz, 4.63, 0.37, "#536965", 8);
-  cylinder(gx, 5.64, gz, 4.64, 1.62, "#65817d", 8, 0.13);
-  cylinder(gx, 6.58, gz, 0.21, 0.45, "#485755", 8, 0);
-  // Single basin in the northeast quadrant, visible in the survey photograph.
-  cylinder(71, 0.61, 20, 3.22, 0.65, "#917e6a", 32);
-  cylinder(71, 0.97, 20, 2.87, 0.13, "#749e9a", 32);
-  cylinder(71, 1.48, 20, 0.42, 1.02, "#ac9b80", 12, 0.61);
-  cylinder(71, 2.05, 20, 0.65, 0.2, "#bcac91", 16);
+  identify("glorieta", () => parkGazebo(gx, gz));
+  identify("pileta", () => parkFountain(...fountainCenter));
+  parkSouthSeating(southSeat, flagstaffs);
+  landmark = "abdon";
   cylinder(cx, 0.87, cz, 3.15, 0.32, "#c5b59a", 32);
   cylinder(cx, 1.08, cz, 2.6, 0.35, "#ac9981", 32);
   for (const [y, w, h] of [
@@ -1503,7 +1278,8 @@ const walkFinishes = {
   "red-pavers": ["#a27368", "red-pavers"],
   terracotta: ["#a76651", "terracotta"],
   stone: ["#a4a29b", "sidewalk"],
-  plaza: ["#77756d", "plaza-setts"],
+  plaza: ["#8c8178", "plaza-setts"],
+  "aguirre-pedestrian": ["#8c8178", "plaza-setts"],
 };
 const mixPoint = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 const separation = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -1558,6 +1334,7 @@ function parkInlays(boundary) {
 }
 
 function streetscape(ways, streets) {
+  const ramps = streets.crossings.flatMap(({ ramps }) => ramps);
   const west = polygonClipper([
     [-116, 42],
     [-70.8, 42],
@@ -1574,65 +1351,64 @@ function streetscape(ways, streets) {
     [west, "plaza"],
     [east, "terracotta"],
   ])
-    poly(
+    gradedPaving(
       clip(streets.cathedralBoundary),
       (p) => sidewalkLevel(p) - 0.008,
+      ramps,
       ...walkFinishes[finish],
     );
 
   // Match the shared stone surface beneath the flower stalls to the street.
+  landmark = "flores";
   poly(
-    [
-      [-106.6, 108.1],
-      [-77, 108.9],
-      [-77, 122.1],
-      [-86.5, 126.1],
-      [-106.6, 126.1],
-    ],
-    (p) => sidewalkLevel(p) - 0.012,
+    floresAtrium,
+    (p) => sidewalkLevel(p) + 0.003,
     ...walkFinishes.plaza,
   );
+  landmark = "";
   for (const { points, finish } of streets.carriageways)
     poly(
       points,
       roadHeight,
       finish === "plaza"
-        ? "#626464"
+        ? "#776f68"
         : finish === "bolivar-setts"
           ? "#776f69"
-          : "#777671",
+          : finish === "aguirre-setts"
+            ? "#666467"
+          : finish === "sucre-setts"
+            ? "#73716d"
+            : "#777671",
       finish === "plaza" ? "plaza-setts" : finish,
     );
   for (const { points, finish, level = sidewalkLevel } of streets.walks)
-    poly(points, level, ...walkFinishes[finish]);
+    gradedPaving(points, level, ramps, ...walkFinishes[finish]);
 
   const crossings = streetCrossings(ways);
-  const posts = [];
   for (const {
     edge,
     lip,
     backs,
     finish,
-    bollards,
     municipal,
+    sucre,
     level = sidewalkLevel,
   } of streets.curbs) {
     for (let i = 1; i < edge.length; i++) {
       const top = clipToSite([edge[i - 1], edge[i], lip[i], lip[i - 1]]);
       if (top.length >= 3)
-        poly(
-          top,
-          (p) => level(p) + 0.003,
-          finish === "plaza" ? "#969187" : "#c4b8a7",
-        );
+        gradedPaving(top, (p) => level(p) + 0.003, ramps, finish === "plaza" ? "#969187" : "#c4b8a7");
       const segment = clipSegment(edge[i - 1], edge[i]);
       if (!segment) continue;
-      const [a, b] = segment;
-      const A = [a[0], roadHeight, a[1]],
-        B = [b[0], roadHeight, b[1]];
-      const C = [b[0], level(b), b[1]],
-        D = [a[0], level(a), a[1]];
-      tris([A, B, C, A, C, D], "#7e7165");
+      const stations = curbRampStations(...segment, ramps);
+      for (let j = 1; j < stations.length; j++) {
+        const a = mixPoint(...segment, stations[j - 1]);
+        const b = mixPoint(...segment, stations[j]);
+        const A = [a[0], roadHeight, a[1]], B = [b[0], roadHeight, b[1]];
+        const C = [b[0], curbRampLevel(b, level(b), ramps), b[1]];
+        const D = [a[0], curbRampLevel(a, level(a), ramps), a[1]];
+        tris([A, B, C, A, C, D], "#7e7165");
+      }
 
       if (finish !== "plaza") {
         const paint = clipToSite([
@@ -1642,6 +1418,16 @@ function streetscape(ways, streets) {
           mixPoint(edge[i - 1], lip[i - 1], -1.55),
         ]);
         if (paint.length >= 3) poly(paint, roadHeight + 0.004, "#b99a57");
+      }
+      if (sucre && finish === "terracotta") {
+        const row = clipToSite([
+          mixPoint(edge[i - 1], lip[i - 1], 1.13),
+          mixPoint(edge[i], lip[i], 1.13),
+          mixPoint(edge[i], lip[i], 2.64),
+          mixPoint(edge[i - 1], lip[i - 1], 2.64),
+        ]);
+        if (row.length >= 3)
+          gradedPaving(row, (p) => level(p) + 0.005, ramps, "#ae7761", "red-pavers");
       }
       if (municipal) {
         const band = clipToSite([
@@ -1658,7 +1444,7 @@ function streetscape(ways, streets) {
         const insetB = mixPoint(edge[i], backs[i], 0.31);
         const guide = clipToSite(flatRibbon(insetA, insetB, 0.34));
         if (guide.length >= 3)
-          poly(guide, sidewalkHeight + 0.012, "#d0ccc0", "sidewalk");
+          gradedPaving(guide, sidewalkHeight + 0.012, ramps, "#d0ccc0", "sidewalk");
         const length = separation(insetA, insetB);
         if (length > 0.12) {
           const dx = (insetB[0] - insetA[0]) / length,
@@ -1671,57 +1457,94 @@ function streetscape(ways, streets) {
             );
             const clipped = clipToSite(rail);
             if (clipped.length >= 3)
-              poly(clipped, sidewalkHeight + 0.017, "#b2b1a6");
+              gradedPaving(clipped, sidewalkHeight + 0.017, ramps, "#b2b1a6");
           }
         }
       }
     }
+  }
 
-    if (!bollards) continue;
-    const length = separation(edge[0], edge.at(-1));
-    const spacing = bollards === "iron" ? 2.12 : 3.05;
-    const count = Math.max(0, Math.round(length / spacing));
-    for (let j = 0; j < count; j++) {
-      const t = (j + 0.5) / count;
-      const point = mixPoint(
-        mixPoint(edge[0], edge.at(-1), t),
-        mixPoint(lip[0], lip.at(-1), t),
-        2.05,
+  function bevelBollard(x, y, z, yaw, top, bottom, h, color) {
+    const key = "bollard/" + top + "/" + bottom + "/" + h;
+    if (!cyls.has(key))
+      cyls.set(
+        key,
+        new T.CylinderGeometry(top, bottom, h, 4, 1, false, Math.PI / 4),
       );
-      if (
-        !clipSegment(point, [point[0] + 0.005, point[1]], 0.23) ||
-        posts.some((p) => separation(p, point) < spacing * 0.58) ||
-        crossings.some(
-          ({ center, half }) => separation(center, point) < half + 1.6,
-        )
-      )
-        continue;
-      posts.push(point);
-      const [x, z] = point,
-        y = sidewalkLevel(point);
-      if (bollards === "iron") {
-        cylinder(x, y + 0.25, z, 0.16, 0.49, "#414848", 8, 0.77);
-        cylinder(x, y + 0.5, z, 0.12, 0.06, "#687270", 8, 0.65);
-      } else {
-        box(x, y + 0.055, z, 0.45, 0.11, 0.45, "#66665b");
-        box(x, y + 0.17, z, 0.32, 0.18, 0.32, "#55564f");
-        box(x, y + 0.29, z, 0.45, 0.075, 0.45, "#78776a");
-      }
+    add(cyls.get(key), color, [x, y, z], [1, 1, 1], yaw);
+  }
+  const poleSites = signals.flatMap(({ poles }) =>
+    poles.map(({ curb }) => curbAnchor(streets.curbs, curb, 0.58).point),
+  );
+  for (const { type, point, yaw } of bollardSites(
+    streets.curbs,
+    crossings,
+    poleSites,
+  )) {
+    if (!clipSegment(point, [point[0] + 0.005, point[1]], 0.23)) continue;
+    const [x, z] = point,
+      y = sidewalkLevel(point);
+    if (type === "stone") {
+      box(x, y + 0.046, z, 0.45, 0.092, 0.45, "#66665b", yaw);
+      box(x, y + 0.146, z, 0.33, 0.15, 0.33, "#55564f", yaw);
+      box(x, y + 0.248, z, 0.43, 0.073, 0.43, "#78776a", yaw);
+    } else {
+      const tone = type === "park" ? "#454f4a" : "#414a49";
+      const height = type === "park" ? 0.45 : 0.4;
+      bevelBollard(x, y + 0.022, z, yaw, 0.171, 0.191, 0.045, "#4d5350");
+      bevelBollard(
+        x,
+        y + (height + 0.003) / 2,
+        z,
+        yaw,
+        0.126,
+        0.171,
+        height - 0.087,
+        tone,
+      );
+      bevelBollard(
+        x,
+        y + height - 0.021,
+        z,
+        yaw,
+        0.087,
+        0.126,
+        0.042,
+        "#626c65",
+      );
     }
   }
 
   const parkClip = polygonClipper(streets.parkBoundary);
+  for (const { point, tangent, inward } of ramps) {
+    const corners = [[-0.66, -0.04], [0.66, -0.04], [0.66, 0.026], [-0.66, 0.026]];
+    poly(corners.map(([u, v]) => point.map((p, i) => p + u * tangent[i] + v * inward[i])),
+      roadHeight + 0.006, "#a79b8b", "sidewalk");
+  }
   for (const {
     center: [x, z],
     across: [dx, dz],
     half,
     park,
+    marking,
+    id,
   } of crossings) {
-    for (let j = -2; j <= 2; j++) {
+    if (marking === "line") {
+      box(x, roadHeight + 0.008, z, half * 2, 0.012, 0.24, "#d9d6c6", -Math.atan2(dz, dx));
+      continue;
+    }
+    const toes = streets.crossings.find((crossing) => crossing.id === id)?.ramps;
+    const distances = toes?.length === 2 ? (() => {
+      const from = (toes[0].point[0] - x) * dx + (toes[0].point[1] - z) * dz + 0.53;
+      const to = (toes[1].point[0] - x) * dx + (toes[1].point[1] - z) * dz - 0.53;
+      const count = Math.max(2, Math.round((to - from) / 0.72));
+      return Array.from({ length: count + 1 }, (_, i) => from + (to - from) * i / count);
+    })() : [-2, -1, 0, 1, 2].map((j) => j * half / 2.5);
+    for (const distance of distances) {
       box(
-        x + (dx * j * half) / 2.5,
+        x + dx * distance,
         roadHeight + 0.008,
-        z + (dz * j * half) / 2.5,
+        z + dz * distance,
         0.43,
         0.012,
         2.4,
@@ -1739,43 +1562,52 @@ function streetscape(ways, streets) {
       0.22,
     );
     if (pad.length >= 3)
-      poly(pad, sidewalkHeight + 0.018, "#cfcbc1", "sidewalk");
+      gradedPaving(pad, sidewalkHeight + (id ? 0.004 : 0.018), ramps, "#cfcbc1", "sidewalk");
   }
   parkInlays(streets.parkBoundary);
 
-  // Santa Ana and the pedestrian continuation at the flower market are shared paving.
-  for (const way of ways.filter((w) => w.t.highway === "pedestrian")) {
+  // At Padre Aguirre Santa Ana meets the sidewalk through the narrow opening.
+  for (const way of ways.filter((w) => w.t.highway === "pedestrian" &&
+      w.id !== aguirrePedestrian && w.id !== padreAguirreSouth)) {
     const points = way.p.map(sitePoint);
     const santaAna = way.id === "48903210";
-    const flowerMarket = way.id === "49217113";
-    if (santaAna)
-      points.forEach((p) => {
-        p[1] = Math.min(p[1], 48.55);
-      });
+    landmark = santaAna ? "santa-ana" : "";
+    if (santaAna) {
+      const { north, south } = santaAnaEntrance;
+      const entrance = aguirreCurbEast((north + south) / 2) + 0.12;
+      const stations = [[entrance, north, south], ...santaAnaPaving];
+      for (let i = 1; i < stations.length; i++) {
+        const [a, an, as] = stations[i - 1];
+        const [b, bn, bs] = stations[i];
+        const y = sidewalkHeight + 0.006;
+        poly([[a, an], [b, bn], [b, bs], [a, as]], y, "#8e8a80", "santa-ana-setts");
+        for (const offset of [0.32, 0.51])
+          poly(flatRibbon([a, an + offset], [b, bn + offset], 0.045),
+            y + 0.004, "#b7ac96");
+        for (let x = Math.ceil((a + 0.12) / 3.4) * 3.4; x < b - 0.12; x += 3.4) {
+          const t = (x - a) / (b - a);
+          const start = T.MathUtils.lerp(an, bn, t) + 0.56;
+          const end = T.MathUtils.lerp(as, bs, t) - 0.09;
+          poly(flatRibbon([x, start], [x, end], 0.048), y + 0.004, "#b4a895");
+        }
+      }
+      continue;
+    }
     for (let i = 1; i < points.length; i++) {
       const [a, b] = [points[i - 1], points[i]];
       const surface = clipToSite(
-        flatRibbon(a, b, santaAna ? 6.05 : flowerMarket ? 10.1 : 3.2),
+        flatRibbon(a, b, 3.2),
       );
       if (surface.length >= 3)
         poly(
           surface,
           roadHeight - 0.002,
-          flowerMarket ? "#817b6c" : "#797870",
-          flowerMarket ? "plaza-setts" : "sidewalk",
+          "#797870",
+          "sidewalk",
         );
-      if (!santaAna) continue;
-      for (const [offset, width] of [
-        [-2.28, 0.13],
-        [-1.88, 0.11],
-      ]) {
-        const border = clipToSite(
-          flatRibbon([a[0], a[1] + offset], [b[0], b[1] + offset], width),
-        );
-        if (border.length >= 3) poly(border, roadHeight + 0.001, "#b1a79a");
-      }
     }
   }
+  landmark = "";
 }
 
 function streetPlanting(streets) {
@@ -1816,7 +1648,7 @@ function streetPlanting(streets) {
     }
   }
   const branch = new T.CylinderGeometry(0.57, 1, 1, 8);
-  function forkedCanopy(x, z, floor, height, spread) {
+  function forkedCanopy(x, z, floor, height, spread, leafDensity = 1) {
     function limb(a, b, thickness) {
       const delta = new T.Vector3(...b).sub(new T.Vector3(...a));
       const length = delta.length();
@@ -1857,7 +1689,7 @@ function streetPlanting(streets) {
           tip[1] + rnd() * height * 0.12,
           tip[2] + (rnd() - 0.5) * spread * 1.23,
         ];
-        const size = spread * (0.2 + rnd() * 0.23);
+        const size = spread * (0.2 + rnd() * 0.23) * leafDensity;
         limb(tip, end, height * 0.006);
         const shade = pick(greens);
         ball(...end, size, size * 0.68, size * 0.96, shade, "leaf", 2);
@@ -1905,7 +1737,19 @@ function streetPlanting(streets) {
     const w = 2.7,
       d = 1.55,
       y = sidewalkHeight;
-    treeBed(x, z, w, d, 5.25 + rnd() * 0.63, spread);
+    const height = 6.1 + rnd() * 0.85;
+    treeBed(x, z, w, d, height, spread, true, forkedCanopy);
+    ball(
+      x,
+      y + height + 0.33,
+      z,
+      spread * 0.48,
+      0.68,
+      spread * 0.46,
+      "#687b52",
+      "leaf",
+      1,
+    );
     const iron = "#535d52";
     for (const side of [-1, 1]) {
       const front = z + (side * d) / 2;
@@ -1952,8 +1796,46 @@ function streetPlanting(streets) {
     for (const offset of [-0.93, 0.93])
       box(x + offset, 0.55, 119.2, 0.095, 0.46, 0.5, "#55554e");
   }
-  treeBed(-102.5, 111.4, 2.8, 2.18, 7.3, 3.55);
-  treeBed(-82.5, 114.5, 2.6, 2.05, 6.6, 3.05);
+  function sucreTreePit({ x, z, width, depth, height, spread }, hedge) {
+    treeBed(x, z, width, depth, height, spread, hedge, forkedCanopy);
+    const f = "#58604d",
+      y = sidewalkLevel([x, z]) + 0.46;
+    for (const sign of [-1, 1]) {
+      const dz = z + (sign * depth) / 2,
+        dx = x + (sign * width) / 2;
+      box(x, y, dz, width, 0.047, 0.035, f);
+      box(dx, y, z, 0.035, 0.048, depth, f);
+      for (let i = 0; i <= 7; i++) {
+        const start = x + (i / 7 - 0.5) * width;
+        box(start, y - 0.085, dz, 0.044, 0.205, 0.042, f);
+        if (i < 7)
+          beam([start, y - 0.17, dz], [start + width / 7, y, dz], 0.022, f);
+      }
+      for (let i = 0; i < 3; i++)
+        box(dx, y - 0.085, z + (i / 2 - 0.5) * depth, 0.043, 0.22, 0.042, f);
+    }
+  }
+  landmark = "salon";
+  for (const { x, z, width, depth } of salonTrees) {
+    const apron = clipToSite([
+      [x - width * 0.65, z - depth * 0.66],
+      [x + width * 0.65, z - depth * 0.66],
+      [x + width * 0.65, z + depth * 0.67],
+      [x - width * 0.65, z + depth * 0.67],
+    ]);
+    if (apron.length >= 3)
+      poly(apron, sidewalkHeight + 0.004, "#928d7c", "sidewalk");
+  }
+  salonTrees.forEach((tree, i) => sucreTreePit(tree, i !== 0));
+  landmark = "";
+  cathedralSucreTrees.forEach((tree) => sucreTreePit(tree, true));
+  landmark = "flores";
+  forkedCanopy(...flowerTree, sidewalkLevel(flowerTree) + 0.64, 9.45, 4.15, 0.67);
+  for (const { point, height, spread } of flowerPlanterTrees)
+    forkedCanopy(...point, sidewalkLevel(point) + 0.48, height, spread, 0.56);
+  for (const [x, z] of flowerPlanters)
+    forkedCanopy(x, z, sidewalkLevel([x, z]) + 0.42, 2.24, 0.77, 0.57);
+  landmark = "";
   treeBed(91.75, -17, 1.72, 3.45, 4.55, 1.78);
   // In the August panorama the street trees shade the walk outside the fence.
   for (const [x, z, height, spread] of sagrarioTrees) {
@@ -2039,27 +1921,7 @@ function streetPlanting(streets) {
     );
   }
 
-  // Potted specimens along the cathedral wall in the Santa Ana photograph.
-  for (const x of [-96, -86.5, -76.8, -64.5, -51.5, -39.5, -28.5]) {
-    const z = 50.48;
-    cylinder(x, 0.55, z, 0.34, 0.81, "#ac6d4e", 12, 1.21);
-    cylinder(x, 0.97, z, 0.42, 0.115, "#b57855", 12);
-    cylinder(x, 1.02, z, 0.35, 0.032, "#665442", 12);
-    for (let j = 0; j < 5; j++) {
-      const r = 0.45 - j * 0.056;
-      ball(
-        x + (rnd() - 0.5) * 0.13,
-        1.13 + j * 0.23,
-        z,
-        r,
-        0.27,
-        r,
-        pick(greens),
-        "leaf",
-        1,
-      );
-    }
-  }
+  buildSantaAnaPlanters({ cylinder, ball });
 }
 
 export function buildSite(data, streets = streetPlan(data.ways)) {
@@ -2083,8 +1945,10 @@ export function buildSite(data, streets = streetPlan(data.ways)) {
   streetscape(data.ways, streets);
   for (const way of data.ways.filter((v) => v.t.building)) {
     if (
+      sucreWayIds.has(way.id) ||
       municipalWayIds.has(way.id) ||
       bolivarWayIds.has(way.id) ||
+      aguirreWestWayIds.has(way.id) ||
       westBolivarWayIds.has(way.id)
     )
       continue;
@@ -2117,74 +1981,41 @@ export function buildSite(data, streets = streetPlan(data.ways)) {
     )
       streetHouse(clipped, way.t);
   }
-  // Small temporary flower displays in the plaza are interpretive, with generated bouquets.
-  for (let j = 0; j < 8; j++) {
-    const x = -99 + (j % 4) * 3.95,
-      z = 114 + Math.floor(j / 4) * 4.2;
-    box(x, 0.98, z, 3.4, 0.46, 1.7, wood);
-    for (const d of [-1, 1])
-      cylinder(x + d * 1.48, 1.58, z, 0.065, 2.9, wood, 6);
-    roof(x, z, 3.75, 2.1, 2.9, 0.65, j % 2 ? "#c0936f" : "#e0c8a3");
-    for (let k = 0; k < 14; k++)
-      ball(
-        x + (rnd() - 0.5) * 3,
-        1.45,
-        z + (rnd() - 0.5) * 1.5,
-        0.32,
-        0.32,
-        0.28,
-        pick(["#d99a54", "#a55556", "#e4c379", "#bd7787", "#73905f"]),
-        "leaf",
-        0,
-      );
-  }
-  // The unmapped frontage south of Sucre is interpreted from its courtyard typology.
-  for (const [x, z, w, d, h] of [
-    [-51, 115, 56, 8, 5.9],
-    [-14, 119, 15, 15, 8],
-    [-74, 128, 9, 16, 6.6],
-    [-51, 133, 41, 6, 6.2],
-    [-30, 125, 7, 13, 6.6],
-  ]) {
-    box(x, h / 2, z, w, h, d, "#d5b491");
-    roof(x, z, w, d, h, 2.4, "#a97051");
-    for (let j = x - w / 2 + 2; j < x + w / 2 - 1; j += 3.6)
-      opening(j, 0.35, z - d / 2 - 0.08, 2.4, 3.9, Math.PI, ivory, wood, 0.22);
-  }
-  tree(-53, 126, 7.4);
+  identify("salon", heritage.sucre.salon);
+  identify("convento", () => heritage.sucre.monastery(data.ways));
+  identify("carmen", () => heritage.carmen.church(data.ways));
+  identify("flores", heritage.carmen.plaza);
+  heritage.sucre.beyondFlores(data.ways);
+  identify("teatro", heritage.sucre.theatre);
+  heritage.sucre.eastEnd(data.ways);
   cathedral();
-  landmark = "seminario";
-  heritage.seminary();
-  landmark = "vieja";
-  heritage.oldChurch();
-  heritage.cordero.canonigos();
-  heritage.cordero.atrium();
-  landmark = "";
+  identify("seminario", heritage.seminary);
+  identify("benigno", () => buildBenignoFurniture({ box, cylinder, beam, tris }));
+  identify("canonigos", heritage.cordero.canonigos);
+  identify("vieja", () => {
+    heritage.oldChurch();
+    heritage.cordero.atrium();
+  });
   const vinueza = data.ways.find((w) => w.id === "1177257292");
   if (vinueza)
-    heritage.cordero.vinueza(clipToSite(vinueza.p.slice(0, -1).map(sitePoint)));
-  heritage.bolivar.neighbors();
-  heritage.westBolivar.frontages(data.ways);
-  landmark = "gobernacion";
-  heritage.bolivar.gobernacion();
-  landmark = "casa";
-  heritage.cordero.casa();
-  landmark = "municipio";
-  heritage.municipal.palace();
-  landmark = "";
-  heritage.municipal.bank();
+    identify("vinueza", () =>
+      heritage.cordero.vinueza(clipToSite(vinueza.p.slice(0, -1).map(sitePoint))),
+    );
+  heritage.bolivar.neighbors(identify);
+  heritage.westBolivar.frontages(data.ways, identify);
+  identify("aguirre", heritage.aguirre.frontages);
+  identify("san-agustin", heritage.aguirre.hotel);
+  identify("gobernacion", heritage.bolivar.gobernacion);
+  identify("casa", heritage.cordero.casa);
+  identify("municipio", heritage.municipal.palace);
+  identify("banecuador", heritage.municipal.bank);
   heritage.municipal.corderoNeighbors();
-  landmark = "corte";
-  heritage.court(
-    data.ways
-      .find((w) => w.id === "1081357982")
-      .p.slice(0, -1)
-      .map(sitePoint),
+  identify("corte", () =>
+    heritage.court(data.ways.find((w) => w.id === "1081357982").p.slice(0, -1).map(sitePoint)),
   );
-  landmark = "";
-  park(data.ways, streets.parkBoundary);
+  park(data.ways, streets.parkBoundary, streets.crossings.flatMap(({ ramps }) => ramps));
   streetPlanting(streets);
-  for (const { g: geo, m, matrices, id } of batches.values()) {
+  for (const { g: geo, m, matrices, id, essential } of batches.values()) {
     const inst = new T.InstancedMesh(geo, m, matrices.length);
     // Put macrogeometry first so the lower preset can omit small fittings in one draw.
     const scale = new T.Vector3();
@@ -2196,7 +2027,7 @@ export function buildSite(data, streets = streetPlan(data.ways)) {
       const tinyFoliage = m.userData.kind === "leaf" && geo === spheres.get(0);
       const smallFitting =
         geo === boxG && size[1] < 0.34 && m.userData.kind !== "portal-blocks";
-      (tinyFoliage || smallFitting ? minor : major).push(matrix);
+      (!essential && (tinyFoliage || smallFitting) ? minor : major).push(matrix);
     }
     [...major, ...minor].forEach((v, i) => inst.setMatrixAt(i, v));
     inst.userData.lowCount = major.length;

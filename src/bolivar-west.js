@@ -1,6 +1,8 @@
 import * as T from "three";
 import { clipToSite, isSection } from "./site-boundary.js";
 import { sitePoint } from "./geography.js";
+import { aguirreAnnexOutline } from "./aguirre-layout.js";
+import { iceDoor } from "./everyday-layout.js";
 import {
   westBolivarHouses,
   westBolivarNorth,
@@ -33,7 +35,7 @@ export function buildWestBolivar({
       -Math.atan2(b[1] - a[1], b[0] - a[0]),
     );
   }
-  function shell(outline, height, wall, roofColor = terra) {
+  function shell(outline, height, wall, roofColor = terra, storefront = null) {
     const cut = clipToSite(outline);
     for (let i = 0; i < cut.length; i++) {
       const a = cut[i],
@@ -41,7 +43,13 @@ export function buildWestBolivar({
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
       if (len < 0.06) continue;
       const f = between(a, b);
-      f.block(0, height / 2, -0.078, len + 0.012, height, 0.156, wall);
+      if (i === 0 && storefront) {
+        const center = storefront.x - (a[0] + b[0]) / 2;
+        const opening = storefront.height + 0.28;
+        for (const [from, to] of [[-len / 2, center - storefront.width / 2], [center + storefront.width / 2, len / 2]])
+          f.block((from + to) / 2, height / 2, -0.078, to - from, height, 0.156, wall);
+        f.block(center, (opening + height) / 2, -0.078, storefront.width, height - opening, 0.156, wall);
+      } else f.block(0, height / 2, -0.078, len + 0.012, height, 0.156, wall);
       if (!isSection(a, b))
         f.block(0, height - 0.065, 0.06, len + 0.04, 0.16, 0.3, mould);
     }
@@ -68,6 +76,27 @@ export function buildWestBolivar({
     for (const n of [-0.25, 0, 0.25])
       f.block(u + n * w, 3.24, 0.248, 0.042, 0.7, 0.046, trim);
     f.block(u, 0.28, 0.27, w + 0.05, 0.14, 0.32, stone);
+  }
+  function openShop(f, u) {
+    const { width, height } = iceDoor;
+    const r = width / 2;
+    const spring = 0.28 + height - r;
+    const cap = new T.Shape();
+    cap.moveTo(-r, 0);
+    cap.absarc(0, 0, r, Math.PI, 0, true);
+    cap.lineTo(r, r + 0.22);
+    cap.lineTo(-r, r + 0.22);
+    cap.closePath();
+    add(new T.ExtrudeGeometry(cap, { depth: 0.29, bevelEnabled: false }),
+      ivory, f.point(u, spring, -0.15));
+    for (const side of [-1, 1]) {
+      f.block(u + side * (r + 0.05), (spring + 0.28) / 2, 0.12, 0.104, spring - 0.28, 0.28, ivory);
+      f.block(u + side * (r - 0.047), 1.26, -0.047, 0.095, 2.02, 0.115, wood, "wood");
+    }
+    f.block(u, 0.274, 0.02, width, 0.024, 0.55, "#b2a38f", "ashlar");
+    const floor = [[-1.34, 0.04], [1.34, 0.04], [1.34, -3.76], [-1.34, -3.76]]
+      .map(([x, z]) => { const p = f.point(u + x, 0, z); return [p[0], p[2]]; });
+    poly(floor, 0.278, "#c9ad88", "paving");
   }
   function balcony(f, u, y, w, color = iron, apron = ivory) {
     f.block(u, y, 0.31, w + 0.14, 0.23, 0.82, apron);
@@ -120,12 +149,20 @@ export function buildWestBolivar({
       ],
       h.top,
       ivory,
+      terra,
+      iceDoor,
     );
     const f = facade((h.west + cx) / 2, z, 0);
     const side = facade(east, -22.6, Math.PI / 2);
     const teal = "#447077";
     function elevation(g, w, bays) {
-      g.block(0, 0.66, 0.017, w, 1.24, 0.19, teal);
+      const entry = g === f;
+      const skirtStart = entry ? -w / 2 + w / (2 * bays) + iceDoor.width / 2 : -w / 2;
+      g.block((skirtStart + w / 2) / 2, 0.66, 0.017, w / 2 - skirtStart, 1.24, 0.19, teal);
+      if (entry) {
+        const end = -w / 2 + w / (2 * bays) - iceDoor.width / 2;
+        g.block((end - w / 2) / 2, 0.66, 0.017, end + w / 2, 1.24, 0.19, teal);
+      }
       for (const y of [4.49, 8.82, 12.99]) {
         g.block(0, y, 0.13, w, 0.25, 0.44, mould);
         g.block(0, y + 0.23, 0.094, w, 0.14, 0.36, ivory);
@@ -133,7 +170,8 @@ export function buildWestBolivar({
       for (let i = 0; i < bays; i++) {
         const u = ((i + 0.5) * w) / bays - w / 2;
         const bay = w / bays;
-        doorway(
+        if (entry && i === 0) openShop(g, u);
+        else doorway(
           g,
           u,
           Math.min(2.28, bay * 0.74),
@@ -441,59 +479,161 @@ export function buildWestBolivar({
   }
 
   function annex() {
-    const a = -107.47,
-      b = -88.55,
-      x = (a + b) / 2,
-      length = b - a;
-    const z = westBolivarSouth(x);
-    const f = facade(x, z, Math.PI);
-    const side = facade(a, 15.95, -Math.PI / 2);
-    const body = "#b3a092",
-      cap = "#ddd3c4";
-    box(x, 2.07, z + 3.75, length, 4.14, 6.25, "#999082");
-    for (let j = 0; j < 5; j++) {
-      const u = ((j - 2) * length) / 5;
-      f.block(u, 6.43, 0.33, length / 5 - 0.08, 2.81, 1.16, body);
-      f.block(u, 6.54, 0.95, length / 5 - 0.52, 1.85, 0.11, cap);
-      f.block(u, 6.54, 1.026, length / 5 - 0.84, 1.63, 0.08, glass);
-      f.block(u, 6.54, 1.091, 0.073, 1.63, 0.09, wood);
-      f.block(u, 2.25, -0.63, length / 5 - 0.55, 2.71, 0.14, glass);
-      for (const n of [-1, 0, 1])
-        f.block(u + n * 0.77, 2.25, -0.535, 0.064, 2.71, 0.08, wood);
-      f.block(u + length / 10, 2.48, -0.36, 0.32, 4.48, 0.32, "#81634e");
-    }
-    f.block(0, 4.95, 0.43, length, 0.24, 1.25, body);
-    f.block(0, 0.62, -0.54, length, 0.74, 0.77, "#9b8271", "portal-blocks");
-    box(x, 4.11, 15.15, length - 0.16, 8.22, 15.9, body);
-    for (let j = 0; j < 5; j++) {
-      const u = (j - 2) * 3.1;
-      side.window(u, 6.56, 0.08, 2.27, 1.85, cap);
-      if (j % 2 === 0) doorway(side, u, 1.54, "glass", cap);
-    }
-    roof(x, 14.45, length, 15.16, 8.33, 1.24, "#9b6c5a");
-    for (const u of [-6.7, -3.2, 3.3, 6.8]) {
-      const [px, , pz] = f.point(u, 0, 0.54);
-      f.block(u, 0.68, 0.54, 1.14, 0.75, 0.73, "#8d6350", "portal-stone");
-      f.block(u, 1.06, 0.54, 1.22, 0.112, 0.79, "#72503f");
-      for (let i = 0; i < 4; i++)
-        ball(
-          px + (i - 1.5) * 0.18,
-          1.37 + (i % 2) * 0.12,
-          pz + 0.04,
-          0.24,
+    const outline = aguirreAnnexOutline;
+    const body = "#8f756b";
+    const cap = "#e1dbcc";
+    const bottom = 4.47;
+    const top = 7.93;
+    const inset = outline.map(([x, z], i) => [
+      x + (i < 2 ? 0.78 : -0.07),
+      z + (i === 0 || i === 4 ? 0.67 : -0.12),
+    ]);
+    shell(inset, bottom, "#775d50");
+    poly(outline, top, "#b59a82", "roof");
+    for (const [i, p] of outline.entries()) {
+      const q = outline[(i + 1) % outline.length];
+      const f = between(p, q);
+      const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      f.block(
+        0,
+        (top + bottom) / 2,
+        -0.11,
+        len + 0.025,
+        top - bottom,
+        0.23,
+        body,
+      );
+      f.block(0, bottom + 0.19, 0.032, len + 0.05, 0.38, 0.2, body);
+      if (i === 2 || i === 3) continue;
+      const count = Math.max(2, Math.round(len / (i === 0 ? 4.88 : 3.44)));
+      const bay = len / count;
+      for (let j = 0; j < count; j++) {
+        const u = (j + 0.5) * bay - len / 2;
+        f.block(u, 6.41, 0.039, bay - 0.3, 2.27, 0.097, cap);
+        f.block(u, 6.39, 0.11, bay - 1.31, 1.74, 0.108, wood);
+        for (const s of [-1, 1]) {
+          f.block(
+            u + (s * (bay - 1.45)) / 4,
+            6.39,
+            0.181,
+            (bay - 1.58) / 2,
+            1.55,
+            0.054,
+            glass,
+          );
+        }
+        f.block(u, 2.4, -0.58, bay - 0.57, 3.28, 0.13, "#61473a");
+        f.block(u, 2.17, -0.491, bay - 0.94, 2.67, 0.09, glass);
+        if (i === 0 && j === count - 1) {
+          f.block(u, 2.26, -0.417, bay - 1.2, 2.94, 0.09, "#704c3c");
+          f.block(u, 3.74, -0.35, bay - 1.1, 0.69, 0.07, "#64483a");
+          const lettering = {
+            A: [
+              [0, 0, 0.5, 1],
+              [0.5, 1, 1, 0],
+              [0.22, 0.42, 0.78, 0.42],
+            ],
+            C: [
+              [1, 1, 0, 1],
+              [0, 1, 0, 0],
+              [0, 0, 1, 0],
+            ],
+            D: [
+              [0, 0, 0, 1],
+              [0, 1, 0.71, 1],
+              [0.71, 1, 1, 0.76],
+              [1, 0.76, 1, 0.24],
+              [1, 0.24, 0.71, 0],
+              [0.71, 0, 0, 0],
+            ],
+            E: [
+              [1, 1, 0, 1],
+              [0, 1, 0, 0],
+              [0, 0, 1, 0],
+              [0, 0.5, 0.83, 0.5],
+            ],
+            H: [
+              [0, 0, 0, 1],
+              [1, 0, 1, 1],
+              [0, 0.5, 1, 0.5],
+            ],
+            O: [
+              [0.13, 0, 0, 0.22],
+              [0, 0.22, 0, 0.78],
+              [0, 0.78, 0.13, 1],
+              [0.13, 1, 0.87, 1],
+              [0.87, 1, 1, 0.78],
+              [1, 0.78, 1, 0.22],
+              [1, 0.22, 0.87, 0],
+              [0.87, 0, 0.13, 0],
+            ],
+            R: [
+              [0, 0, 0, 1],
+              [0, 1, 1, 1],
+              [1, 1, 1, 0.54],
+              [1, 0.54, 0, 0.54],
+              [0.49, 0.54, 1, 0],
+            ],
+            S: [
+              [1, 1, 0, 1],
+              [0, 1, 0, 0.54],
+              [0, 0.54, 1, 0.54],
+              [1, 0.54, 1, 0],
+              [1, 0, 0, 0],
+            ],
+          };
+          for (const [word, y, size] of [
+            ["DOS", 3.85, 0.22],
+            ["CHORRERAS", 3.52, 0.18],
+          ]) {
+            for (const [index, letter] of [...word].entries()) {
+              const x = u + (index - (word.length - 0.28) / 2) * size;
+              for (const [a, b, c, d] of lettering[letter])
+                f.line(
+                  x + a * size * 0.72,
+                  y + b * size,
+                  -0.301,
+                  x + c * size * 0.72,
+                  y + d * size,
+                  -0.301,
+                  0.027,
+                  "#d1a751",
+                );
+            }
+          }
+        }
+        for (const s of [-1, 1])
+          f.block(u + s * (bay * 0.29), 2.18, -0.42, 0.075, 2.72, 0.1, wood);
+        f.block(
+          u + bay / 2 - 0.13,
+          2.38,
+          -0.42,
+          0.34,
+          4.15,
           0.31,
-          0.21,
-          "#5f7146",
-          "leaf",
-          1,
+          wood,
+          "limewash",
         );
+      }
+      if (i !== 0 && i !== 4) continue;
+      for (let u = -len / 2 + 1.58; u < len / 2 - 0.6; u += 3.1) {
+        f.block(u, 0.626, 0.28, 0.95, 0.69, 0.72, "#8d6350", "portal-stone");
+        f.block(u, 0.978, 0.28, 1.02, 0.073, 0.77, "#72503f");
+        for (let k = 0; k < 4; k++) {
+          const [px, y, pz] = f.point(
+            u + (k - 1.5) * 0.17,
+            1.29 + (k % 2) * 0.12,
+            0.28,
+          );
+          ball(px, y, pz, 0.24, 0.37, 0.235, "#5f7146", "leaf", 1);
+        }
+      }
     }
   }
 
   function beyond(ways) {
     for (const [id, top, wall, bays] of [
       ["1168417907", 8.9, "#dfc7a5", 5],
-      ["1168417914", 4.02, "#ce935b", 2],
       ["1168417922", 8.1, "#d9b198", 3],
     ]) {
       const mapped = ways.find((w) => w.id === id);
@@ -513,9 +653,7 @@ export function buildWestBolivar({
         ? Math.max(...outline.map((p) => p[1]))
         : Math.min(...outline.map((p) => p[1]));
       const f = facade(x, z, north ? 0 : Math.PI);
-      if (north || top > 5) timberFacade(f, w, top, bays, wall);
-      else
-        for (const u of [-1.53, 1.34]) doorway(f, u, 1.61, "glass", "#d6ac7b");
+      timberFacade(f, w, top, bays, wall);
       const minZ = Math.min(...outline.map((p) => p[1]));
       const maxZ = Math.max(...outline.map((p) => p[1]));
       if (north) {
@@ -526,12 +664,6 @@ export function buildWestBolivar({
           4,
           wall,
         );
-      } else if (top < 5) {
-        const east = facade(maxX - 0.16, 10.65, Math.PI / 2 - 0.04);
-        for (const u of [-2.24, 0.67]) {
-          doorway(east, u, 1.71, "glass", "#e1b177");
-          east.block(u - 1.13, 1.86, 0.053, 0.24, 3.17, 0.18, "#d9a367");
-        }
       }
       roof(
         x,
@@ -544,28 +676,14 @@ export function buildWestBolivar({
       );
     }
   }
-  function signal(x, z, yaw) {
-    const facing = facade(x, z, yaw);
-    const enamel = "#434b44";
-    cylinder(x, 1.86, z, 0.059, 3.17, enamel, 9, 0.86);
-    cylinder(x, 0.36, z, 0.108, 0.16, enamel, 10, 0.76);
-    facing.block(0.16, 3.08, 0.05, 0.19, 0.68, 0.15, enamel);
-    for (const [i, col] of ["#6b4137", "#836a48", "#4d5c4c"].entries())
-      ball(
-        ...facing.point(0.16, 3.29 - i * 0.2, 0.13),
-        0.061,
-        0.067,
-        0.042,
-        col,
-      );
-  }
   return {
-    frontages: (ways) => {
-      westBolivarHouses.forEach(northHouse);
-      annex();
+    frontages: (ways, identify) => {
+      const names = { montesinos: "montesinos", sojos: "sojos", loza: "loza" };
+      westBolivarHouses.forEach((house) =>
+        identify(names[house.type] ?? "", () => northHouse(house)),
+      );
+      identify("dos-chorreras", annex);
       beyond(ways);
-      signal(-4.14, 4.56, Math.PI);
-      signal(-118.02, 5.9, Math.PI / 2);
     },
   };
 }

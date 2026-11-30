@@ -1,4 +1,7 @@
 import * as T from "three";
+import { aguirreGarageRamp, santaAnaEntrance } from "./aguirre-layout.js";
+import { buildSantaAnaGallery } from "./santa-ana.js";
+import { santaAnaGallery } from "./santa-ana-layout.js";
 import {
   padreSeminaryBack,
   seminaryCorner,
@@ -554,7 +557,11 @@ export function buildSanLuis({
   function wings() {
     northSouthWing(west, garden.east, north + 0.22, garden.north, -55.85, 9.02);
     northSouthWing(garden.east, -10.5, north + 0.22, main.north, null, 9.02);
-    northSouthWing(west, main.west, garden.south, south - 0.12, null, 8.92);
+    for (const [x1, x2, end] of [
+      [west, santaAnaGallery.west, south - 0.12],
+      [santaAnaGallery.west, santaAnaGallery.east, santaAnaGallery.back],
+      [santaAnaGallery.east, main.west, south - 0.12],
+    ]) mass(x1, x2, garden.south, end, 0, 8.92);
     northSouthWing(
       main.west,
       -9.88,
@@ -722,18 +729,23 @@ export function buildSanLuis({
   }
 
   function santaAna() {
-    const f = facade((west - 9.85) / 2, south, 0),
+    const center = (west - 9.85) / 2,
+      f = facade(center, south, 0),
       length = -9.85 - west,
-      portal = southPortal - (west - 9.85) / 2;
+      portal = southPortal - center;
     const half = 1.2;
-    f.block(0, 6.59, -0.2, length, 4.86, 0.4, "#e7dcca");
+    const galleryStart = santaAnaGallery.west - center;
+    const galleryEnd = santaAnaGallery.east - center;
     for (const [a, b] of [
-      [-length / 2, portal - half],
+      [-length / 2, galleryStart],
+      [galleryEnd, portal - half],
       [portal + half, length / 2],
     ]) {
       f.block((a + b) / 2, 2.08, -0.2, b - a, 4.16, 0.4, "#e7dcca");
       f.block((a + b) / 2, 0.41, 0.04, b - a, 0.54, 0.13, "#ab9380", "ashlar");
     }
+    for (const [a, b] of [[-length / 2, galleryStart], [galleryEnd, length / 2]])
+      f.block((a + b) / 2, 6.59, -0.2, b - a, 4.86, 0.4, "#e7dcca");
     f.bay(portal, walk, 0.09, 2.73, 4.09, 0.67, edge);
     f.block(portal, 4.47, 0.03, 3.24, 0.18, 0.26, edge);
     surface(
@@ -746,19 +758,21 @@ export function buildSanLuis({
       "#b1a28d",
       "paving",
     );
-    for (let u = -length / 2 + 0.34; u < length / 2; u += 0.56)
-      f.block(u, 8.84, 0.06, 0.101, 0.16, 0.73, timber);
-    for (const u of [-32.1, -26.3, -19.1, -11.1, -4.8, 8.1, 15.2, 31.4]) {
+    for (const [a, b] of [[-length / 2, galleryStart], [galleryEnd, length / 2]])
+      for (let u = a + 0.34; u < b; u += 0.56)
+        f.block(u, 8.84, 0.06, 0.101, 0.16, 0.73, timber);
+    for (const u of [-37.1, -4.8, 8.1, 15.2, 25.6, 31.4]) {
       window(f, u, 6.48, 0.038, 0.92, 1.57);
       if (u < 20) f.arch(u, 0.28, 0.093, 1.19, 2.86, edge, "#795d49", 0.125);
     }
-    for (const u of [-29.8, -23.4, -13.5, 11.7, 29.8]) {
+    for (const u of [11.7, 29.8]) {
       const [x, , z] = f.point(u, 0, 0.27);
       f.line(u, 3.4, 0.03, u, 3.4, 0.29, 0.028, iron);
       f.line(u, 3.4, 0.29, u, 3.13, 0.29, 0.027, iron);
       cylinder(x, 3.025, z, 0.119, 0.17, "#ab6e51", 8, 1.45);
       ball(x, 3.17, z, 0.21, 0.18, 0.18, "#66764a", "leaf", 0);
     }
+    buildSantaAnaGallery({ facade, box, poly, beam, cylinder, ball, tris });
   }
 
   function westCourt() {
@@ -785,18 +799,72 @@ export function buildSanLuis({
       "#93897d",
       "setts",
     );
-    const adobeWest = padreSeminaryBack(43.3);
+    const adobeWest = -106.79;
     const adobeWidth = west - adobeWest;
     const adobeCenter = (west + adobeWest) / 2;
-    mass(adobeWest, west, 40.32, south - 0.075, 0, 3.85, "#c9b495");
-    roof(adobeCenter, 43.32, adobeWidth, 5.69, 3.86, 1.35, "#a4775d");
-    const short = facade(adobeCenter, south - 0.07, 0);
+    const adobeEnd = santaAnaEntrance.north - 0.13;
+    const adobeStart = 40.32;
+    const adobeMid = (adobeStart + adobeEnd) / 2;
+    mass(adobeWest, west, adobeStart, adobeEnd, 0, 3.88, "#e6dfd0");
+    roof(
+      adobeCenter,
+      adobeMid,
+      adobeWidth,
+      adobeEnd - adobeStart - 0.34,
+      3.89,
+      1.63,
+      "#a4775d",
+    );
+    const short = facade(adobeCenter, adobeEnd, 0);
     short.block(0, 0.48, 0.039, adobeWidth, 0.6, 0.1, "#aa927b", "ashlar");
     for (const u of [-7.3, -2.1, 4.25])
       short.arch(u, 0.27, 0.071, 1.4, 2.65, "#c4b29a", "#795c47", 0.102);
+    const streetWing = facade(adobeWest, adobeMid, -Math.PI / 2);
+    const wingSpan = adobeEnd - adobeStart;
+    streetWing.block(
+      0,
+      0.47,
+      0.072,
+      wingSpan,
+      0.37,
+      0.122,
+      "#c2ae9e",
+      "ashlar",
+    );
+    streetWing.block(0.56, 1.71, 0.061, 1.45, 2.79, 0.139, "#827466");
+    for (const u of [0.23, 0.9]) {
+      streetWing.block(u, 1.69, 0.153, 0.65, 2.64, 0.094, "#6e5549");
+      for (const y of [0.99, 2.28])
+        streetWing.block(u, y, 0.214, 0.51, 0.94, 0.038, "#785e50");
+    }
+    for (let u = -wingSpan / 2 + 0.26; u < wingSpan / 2; u += 0.42)
+      streetWing.block(u, 3.82, 0.191, 0.091, 0.17, 0.61, timber);
+    const gate = facade(
+      adobeWest + 0.22,
+      (santaAnaEntrance.north + santaAnaEntrance.south) / 2,
+      -Math.PI / 2,
+    );
+    for (const u of [-1.37, 1.28]) {
+      gate.block(u, 1.65, 0.09, 0.31, 2.78, 0.42, "#9f8371", "ashlar");
+      gate.block(u, 2.99, 0.09, 0.41, 0.18, 0.52, stone);
+      // Leaves folded back on either wall preserve a clear passage.
+      for (let v = -0.26; v >= -1.42; v -= 0.15)
+        gate.block(u + Math.sign(-u) * 0.18, 1.46, v, 0.041, 2.32, 0.045, iron);
+      for (const y of [0.46, 2.51])
+        gate.block(
+          u + Math.sign(-u) * 0.18,
+          y,
+          -0.84,
+          0.055,
+          0.055,
+          1.33,
+          iron,
+        );
+    }
+    const garage = aguirreGarageRamp.z;
     const fence = facade(
-      padreSeminaryBack(31.23),
-      31.23,
+      padreSeminaryBack(garage),
+      garage,
       -Math.PI / 2 - Math.atan(0.053),
     );
     for (const [a, b] of [
@@ -832,21 +900,6 @@ export function buildSanLuis({
   }
 
   function streetFurniture() {
-    const cartColors = ["#b55d51", "#938455", "#59815e", "#4b5a73"];
-    for (const [u, color, turn] of [
-      [-14.48, "#b76350", 0],
-      [-7.25, "#784f45", 0.4],
-      [10.16, "#8b5948", 0.72],
-    ]) {
-      const [x, , z] = east.point(u, walk, -1.2);
-      umbrella(x, z, walk, 0.64, cartColors, turn);
-      east.block(u, walk + 0.3, -1.28, 0.64, 0.36, 0.44, color);
-      east.block(u, walk + 0.505, -1.28, 0.63, 0.076, 0.41, timber);
-      for (const d of [-0.25, 0.25]) {
-        east.block(u + d, walk + 0.152, -1.035, 0.115, 0.14, 0.09, iron);
-        east.block(u + d, walk + 0.152, -1.54, 0.115, 0.14, 0.09, iron);
-      }
-    }
     for (const [x, z] of [
       [-36.1, 32.68],
       [-33.2, 33.18],

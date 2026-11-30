@@ -1,14 +1,16 @@
-// The southeast cut follows the courthouse lot. The west cut includes the
-// Bolívar–Padre Aguirre junction and tapers towards the flower market.
+// The southeast cut includes Teatro Sucre. The southwest extends to the rear
+// wall of El Carmen and the mouth of Padre Aguirre by San Francisco.
 export const perimeter = [
   [-134.0, -36.5],
   [140.5, -36.5],
-  [156, 79],
-  [156, 151],
+  [174, 79],
+  [174, 151],
   [144, 165],
-  [20, 165],
-  [-114.5, 138],
-  [-136.0, 9],
+  [20, 171],
+  [-101.5, 174.3],
+  [-148.5, 163.8],
+  [-150, 133],
+  [-140.0, 9],
 ];
 function distances([p, q]) {
   const x = q[0] - p[0],

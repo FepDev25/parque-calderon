@@ -969,6 +969,13 @@ export function buildBolivarBlock({
 
   return {
     gobernacion,
-    neighbors: () => bolivarParcels.slice(0, 4).forEach(historical),
+    neighbors: (identify) => {
+      const names = ["", "jerves", "", "hortensia"];
+      bolivarParcels
+        .slice(0, 4)
+        .forEach((parcel, i) =>
+          identify(names[i], () => historical(parcel, i)),
+        );
+    },
   };
 }

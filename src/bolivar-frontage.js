@@ -62,7 +62,12 @@ export const bolivarFootprints = bolivarParcels.map(({ west, east, rear }) => [
 
 export const bolivarGalleryLevel = (x) => {
   if (x >= 73.56) return 1.18 + 0.006 * (x - 73.56);
-  if (x <= 21) return 0.31 + 0.003 * (x - 4.45);
+  // The first gallery has a continuous floor between its end elevations.
+  if (x < 35.86)
+    return (
+      0.31 +
+      ((0.36 + 0.0156 * (35.86 - 21) - 0.31) * (x - 4.45)) / (35.86 - 4.45)
+    );
   return 0.36 + 0.0156 * (x - 21);
 };
 
