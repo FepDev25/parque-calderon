@@ -9,6 +9,7 @@ import { sidewalkHeight, streetPlan } from "./streets.js";
 import { municipalFootprints, municipalWayIds } from "./municipal-block.js";
 import { bolivarFootprints, bolivarWayIds } from "./bolivar-frontage.js";
 import { vehicleModels } from "./vehicles.js";
+import { buildStreetFurniture } from "./street-furniture.js";
 import { mobilityPanel } from "./mobility.js";
 import "./style.css";
 const $ = (s) => document.querySelector(s);
@@ -170,6 +171,7 @@ async function init() {
     flow = traffic(roads),
     paintCars = vehicleModels(site, roads);
   for (let i = 0; i < 60 * 24; i++) flow.step(1 / 24);
+  const paintSignals = buildStreetFurniture(site, streets, roads, flow);
   let refreshMobility = null,
     cloudCover = 0,
     wetness = 0;
@@ -424,7 +426,7 @@ async function init() {
         panel,
         roads,
         flow,
-        sim,
+        sim.people,
         () => paintCars(flow, 1),
         () => {
           selected = null;
@@ -596,6 +598,7 @@ async function init() {
   time();
   paintPeople();
   paintCars(flow, 1);
+  paintSignals();
   nav();
   const anchor = W([-57, 76], 64);
   function render(now) {
@@ -622,6 +625,7 @@ async function init() {
       }
       paintPeople(acc * 24);
       paintCars(flow, acc * 24);
+      paintSignals();
     }
     updateWeather(1 - Math.exp(-dt * 1.85));
     elapsed += dt;

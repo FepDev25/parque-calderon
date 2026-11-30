@@ -68,8 +68,10 @@ export function mobilityPanel(
       ctx.save();
       ctx.translate(...c.pose.p);
       ctx.rotate(-c.pose.yaw);
-      ctx.fillStyle = c.taxi ? "#b07c22" : "#344f46";
-      ctx.fillRect(-1.7, -3, 3.4, 6);
+      ctx.fillStyle = c.tour ? "#a82835" : c.taxi ? "#b07c22" : "#344f46";
+      const width = Math.max(2.7, c.width * 1.55);
+      const length = Math.max(4.7, c.length * 1.18);
+      ctx.fillRect(-width / 2, -length / 2, width, length);
       ctx.restore();
     }
     ctx.fillStyle = "#57634f";
@@ -84,10 +86,10 @@ export function mobilityPanel(
     const { closed, demand, canUndo } = flow.settings;
     find("#cars").textContent = flow.cars.length;
     find("#queue").textContent = flow.cars.filter(
-      (c) => !c.turn && c.speed < 0.35,
+      (c) => !c.turn && !c.parked && c.speed < 0.35,
     ).length;
-    find("#walking").textContent = walkers.people.filter(
-      (p) => p.walking,
+    find("#walking").textContent = walkers.filter(
+      (p) => p.active !== false && p.walking,
     ).length;
     find("#demand").value = demand;
     find("#closure").textContent = closed ? "Reabrir" : "Restringir";
