@@ -2,7 +2,7 @@ import * as T from "three";
 
 // The low preset reuses opaque architecture and its depth between camera/light changes.
 // Pedestrians and rain still depth-test against the buildings on every frame.
-export function staticPass(renderer, scene, camera) {
+export function staticPass(renderer, scene) {
   const target = new T.WebGLRenderTarget(1, 1, { depthBuffer: true });
   target.texture.colorSpace = T.SRGBColorSpace;
   target.depthTexture = new T.DepthTexture(1, 1);
@@ -34,7 +34,7 @@ export function staticPass(renderer, scene, camera) {
     invalidate() {
       dirty = true;
     },
-    render() {
+    render(camera) {
       renderer.getDrawingBufferSize(size);
       if (target.width !== size.x || target.height !== size.y) {
         target.setSize(size.x, size.y);

@@ -55,6 +55,13 @@ try {
     );
     console.log(name, JSON.stringify(result));
   }
+  async function frameStreetLife() {
+    await page.locator('[data-mode="patrimonio"]').click();
+    await page.locator('[data-id="bolivar"]').click();
+    await page.getByRole("button", { name: "Oficios junto al parque" }).click();
+    await page.locator(".close").click();
+    await page.waitForTimeout(800);
+  }
   // The marker is projected above the central dome. Pick the masonry beneath it.
   const marker = await page.locator("#label").boundingBox();
   await page.mouse.click(
@@ -71,6 +78,8 @@ try {
   await page.locator("#rotate").click();
   await measure("Alta, órbita");
   await page.locator("#rotate").click();
+  await frameStreetLife();
+  await measure("Alta, oficios junto al parque");
   await page.locator('[data-mode="ambiente"]').click();
   await page.selectOption("#weather", "rain");
   await page.locator(".close").click();
@@ -79,6 +88,9 @@ try {
   await page.selectOption("#weather", "clear");
   await page.selectOption("#quality", "baja");
   await page.locator(".close").click();
+  await measure("Baja, oficios junto al parque");
+  await page.locator("#reset").click();
+  await page.waitForTimeout(800);
   await measure("Baja, vista general");
   await page.locator("#rotate").click();
   await measure("Baja, órbita");
