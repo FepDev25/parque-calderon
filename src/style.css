@@ -94,6 +94,34 @@ header {
   color: #5b645c;
   font-size: 13px;
 }
+.padonde-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: #f2f1e7;
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.padonde-pill:hover {
+  background: #e7e8da;
+  border-color: #bfc4b6;
+}
+.padonde-pill img {
+  display: block;
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+.padonde-pill strong {
+  font-weight: 700;
+}
 .clock {
   margin-left: auto;
   gap: 10px;
@@ -372,6 +400,20 @@ footer i {
 footer b {
   padding: 0 6px;
 }
+.footer-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+.footer-padonde {
+  font-weight: 600;
+  text-decoration: none;
+}
+.footer-padonde:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 #loading {
   position: absolute;
   top: 50%;
@@ -396,6 +438,7 @@ footer b {
   }
   .brandline,
   .subtitle,
+  .padonde-pill,
   .sim,
   .hint,
   .mapbox {

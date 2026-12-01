@@ -6,6 +6,32 @@
     <meta name="theme-color" content="#f6f4ec" />
     <link rel="icon" href="/favicon.svg" />
     <title>Cuenca · Diorama urbano</title>
+    <meta
+      name="description"
+      content="Maqueta 3D interactiva del Parque Calderón y el centro histórico de Cuenca, Ecuador: arquitectura procedural, 32 lugares patrimoniales, tráfico, peatones, día, noche y lluvia en el navegador."
+    />
+    <link rel="canonical" href="https://dioramacue.fepdev.app/" />
+    <meta property="og:title" content="Cuenca · Diorama urbano del Parque Calderón" />
+    <meta
+      property="og:description"
+      content="Maqueta 3D interactiva del Parque Calderón y el centro histórico de Cuenca, Ecuador: arquitectura procedural, 32 lugares patrimoniales, tráfico, peatones, día, noche y lluvia en el navegador."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://dioramacue.fepdev.app/" />
+    <meta property="og:site_name" content="Cuenca · Diorama urbano" />
+    <meta property="og:image" content="https://dioramacue.fepdev.app/og-cover.jpg" />
+    <meta
+      property="og:image:alt"
+      content="Vista general del diorama 3D interactivo del Parque Calderón y la Catedral Nueva en Cuenca"
+    />
+    <meta property="og:locale" content="es_EC" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Cuenca · Diorama urbano del Parque Calderón" />
+    <meta
+      name="twitter:description"
+      content="Maqueta 3D interactiva del Parque Calderón y el centro histórico de Cuenca, Ecuador: arquitectura procedural, 32 lugares patrimoniales, tráfico, peatones, día, noche y lluvia en el navegador."
+    />
+    <meta name="twitter:image" content="https://dioramacue.fepdev.app/og-cover.jpg" />
   </head>
   <body>
     <header>
@@ -23,6 +49,16 @@
         ><strong>CUENCA</strong><span class="brandline"></span
         ><span class="subtitle">Diorama urbano</span>
       </div>
+      <a
+        class="padonde-pill"
+        href="https://padonde.fepdev.app"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Conoce Pa' Donde, la app para descubrir planes en Cuenca"
+      >
+        <img src="/padonde-mark.svg" alt="" width="16" height="16" />
+        <span>De <strong>Pa' Donde</strong> ↗</span>
+      </a>
       <div class="clock">
         <span class="live"></span><span class="sim">Simulación</span
         ><button id="play" aria-label="Pausar simulación"></button
@@ -92,11 +128,19 @@
       <span id="status"><i></i> Vista general</span><span id="population"></span
       ><span class="hint"
         >Arrastrar para orbitar <b>·</b> Desplazar para acercar</span
-      ><a
-        href="https://www.openstreetmap.org/copyright"
-        target="_blank"
-        rel="noreferrer"
-        >© OpenStreetMap</a
+      ><span class="footer-links"
+        ><a
+          class="footer-padonde"
+          href="https://padonde.fepdev.app"
+          target="_blank"
+          rel="noopener noreferrer"
+          >Pa' Donde ↗</a
+        ><a
+          href="https://www.openstreetmap.org/copyright"
+          target="_blank"
+          rel="noreferrer"
+          >© OpenStreetMap</a
+        ></span
       >
     </footer>
     <script type="module" src="/src/main.js"></script>
