@@ -1,7 +1,10 @@
 import { clipToSite, perimeter } from "../src/site-boundary.js";
 import { cathedralCenter, cathedralDomes, cathedralWall, transept } from "../src/cathedral-layout.js";
 import { carmenFront, carmenNave, flowerStalls, flowerTree, floresAtrium } from "../src/flores-layout.js";
+import { sitePoint } from "../src/geography.js";
 import {
+  sucreWayIds,
+  sucreWest,
   salonFront,
   salonTrees,
   salonWest,
@@ -27,7 +30,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Raycaster, Vector3 } from "three";
-import { buildSite } from "../src/model.js";
+import { buildSite, retractFromCurbs } from "../src/model.js";
 import {
   roadHeight,
   sidewalkLevel,
@@ -55,13 +58,18 @@ import {
   bolivarFront,
   bolivarGalleryLevel,
   bolivarParcels,
+  bolivarWayIds,
   gobernacionEast,
   gobernacionEntrance,
 } from "../src/bolivar-frontage.js";
 import {
+  westBolivarWayIds,
+} from "../src/bolivar-west-frontage.js";
+import {
   municipalFootprints,
   municipalFront,
   municipalTrees,
+  municipalWayIds,
 } from "../src/municipal-block.js";
 import {
   aguirreCurbEast,
@@ -71,6 +79,7 @@ import {
   aguirrePedestrian,
   aguirreWestFront,
   aguirreWestLots,
+  aguirreWestWayIds,
   aguirreLotOutline,
   cathedralRearLine,
 } from "../src/aguirre-layout.js";
@@ -786,4 +795,100 @@ test("Carmen has recessed joinery, open belfries and a roof at the mapped rear o
     assert.ok(facing(sign * 6.12, 12.52) > facing(sign * 7.08, 12.52) + 0.25);
   const roof = hit([-92.9, 21, 166.7], [0, -1, 0]);
   assert.ok(roof.point.y > 11.5);
+});
+
+test("cathedral Sucre walk stays wide and uniform, no site sidewalk pinches, and generic OSM buildings clear curbs", () => {
+  const sucrePts = data.ways.find((w) => w.id === sucreWest).p.map(sitePoint);
+  const roadZAt = (x) => {
+    for (let i = 1; i < sucrePts.length; i++) {
+      const [x0, z0] = sucrePts[i - 1],
+        [x1, z1] = sucrePts[i];
+      if ((x >= x0 && x <= x1) || (x >= x1 && x <= x0))
+        return z0 + ((x - x0) / (x1 - x0)) * (z1 - z0);
+    }
+    return null;
+  };
+  const cathWidths = [-5, -25, -55, -75, -95, -101].map(
+    (x) => roadZAt(x) - 2.55 - cathedralWall(x, 1),
+  );
+  assert.ok(Math.min(...cathWidths) >= 5.0, JSON.stringify(cathWidths));
+  assert.ok(
+    Math.max(...cathWidths) - Math.min(...cathWidths) < 1.0,
+    JSON.stringify(cathWidths),
+  );
+
+  for (const c of streets.curbs) {
+    if (!c.edge || c.edge.length !== 2 || !c.backs || c.backs.length !== 2)
+      continue;
+    const len = Math.hypot(
+      c.edge[1][0] - c.edge[0][0],
+      c.edge[1][1] - c.edge[0][1],
+    );
+    if (len < 2.5) continue;
+    if (
+      clipToSite([c.edge[0]]).length === 0 &&
+      clipToSite([c.edge[1]]).length === 0
+    )
+      continue;
+    const w0 = Math.hypot(
+      c.backs[0][0] - c.edge[0][0],
+      c.backs[0][1] - c.edge[0][1],
+    );
+    const w1 = Math.hypot(
+      c.backs[1][0] - c.edge[1][0],
+      c.backs[1][1] - c.edge[1][1],
+    );
+    assert.ok(
+      Math.min(w0, w1) >= 1.6,
+      `narrow walk ${c.finish}: ${w0.toFixed(2)}m -> ${w1.toFixed(2)}m`,
+    );
+  }
+
+  const distToSeg = (p, a, b) => {
+    const dx = b[0] - a[0],
+      dz = b[1] - a[1];
+    const l2 = dx * dx + dz * dz;
+    if (l2 < 1e-6) return Math.hypot(p[0] - a[0], p[1] - a[1]);
+    const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2));
+    return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dz));
+  };
+  const customSkips = new Set([
+    "1081353723",
+    "252683990",
+    "1271376411",
+    "1081357982",
+    "1081353732",
+    "1431213862",
+    "1177257292",
+  ]);
+  const curbEdges = streets.curbs
+    .filter((c) => c.edge?.length === 2)
+    .map((c) => c.edge);
+  for (const way of data.ways.filter((v) => v.t.building)) {
+    if (
+      sucreWayIds.has(way.id) ||
+      municipalWayIds.has(way.id) ||
+      bolivarWayIds.has(way.id) ||
+      aguirreWestWayIds.has(way.id) ||
+      westBolivarWayIds.has(way.id) ||
+      customSkips.has(way.id)
+    )
+      continue;
+    const pts = way.p.slice(0, -1).map(sitePoint);
+    if (pts.length < 3) continue;
+    const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length,
+      cz = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+    if (cx < 0 && cx > -100 && cz > 0 && cz < 48) continue;
+    const clipped = retractFromCurbs(clipToSite(pts), streets.curbs);
+    if (clipped.length < 3) continue;
+    for (const p of clipped) {
+      for (const [a, b] of curbEdges) {
+        const d = distToSeg(p, a, b);
+        assert.ok(
+          d >= 1.65,
+          `way ${way.id} vertex (${p[0].toFixed(1)}, ${p[1].toFixed(1)}) within ${d.toFixed(2)}m of curb`,
+        );
+      }
+    }
+  }
 });
