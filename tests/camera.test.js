@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { Box3, OrthographicCamera, Vector3 } from "three";
+import { Box3, OrthographicCamera, TOUCH, Vector3 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { worldPoint } from "../src/geography.js";
 import { places } from "../src/heritage-catalog.js";
@@ -88,4 +88,54 @@ test("landmark flights and navigation keep the entire diorama between the clippi
   controls.dispatchEvent({ type: "start" });
   assert.equal(camera.near, 0.5);
   assertDepth();
+});
+
+test("camera orbit supports zoomToCursor, ground panning, top-down tilt, north alignment and touch modes", () => {
+  const data = JSON.parse(
+    readFileSync(new URL("../public/data/site.json", import.meta.url)),
+  );
+  const site = buildSite(data);
+  const bounds = new Box3().setFromObject(site);
+  const camera = new OrthographicCamera(-160, 160, 100, -100, 0.5, 1600);
+  const controls = new OrbitControls(camera);
+  controls.minZoom = 0.6;
+  controls.maxZoom = 32;
+  const orbit = cameraOrbit(camera, controls, site);
+
+  assert.equal(controls.zoomToCursor, true);
+  assert.equal(controls.screenSpacePanning, false);
+
+  const [fx, fz] = worldPoint([-92, 106]);
+  orbit.frame(new Vector3(0, 4, 0), 1, new Vector3(195, 194, 245), null);
+  orbit.focus(new Vector3(fx, 1, fz), 6, null);
+  assert.equal(camera.zoom, 6);
+  assert.ok(Math.hypot(controls.target.x - fx, controls.target.z - fz) < 1e-6);
+
+  assert.equal(orbit.isTopDown(), false);
+  const becameTop = orbit.toggleTilt(null);
+  assert.equal(becameTop, true);
+  assert.equal(orbit.isTopDown(), true);
+  assert.equal(orbit.toggleTilt(null), false);
+  assert.equal(orbit.isTopDown(), false);
+
+  orbit.rotateBy(0.75);
+  assert.ok(Math.abs(controls.getAzimuthalAngle()) > 0.2);
+  orbit.alignNorth(null);
+  assert.ok(Math.abs(controls.getAzimuthalAngle()) < 1e-4);
+
+  const yBefore = controls.target.y;
+  const xBefore = controls.target.x;
+  orbit.panBy(1, 0.5, 0.5);
+  assert.equal(controls.target.y, yBefore);
+  assert.notEqual(controls.target.x, xBefore);
+  orbit.panBy(1000, 1000, 1);
+  assert.ok(bounds.clone().expandByScalar(4).containsPoint(controls.target));
+
+  assert.equal(orbit.getTouchMode(), "orbit");
+  assert.equal(orbit.setTouchMode("pan"), "pan");
+  assert.equal(controls.touches.ONE, TOUCH.PAN);
+  assert.equal(controls.touches.TWO, TOUCH.DOLLY_ROTATE);
+  assert.equal(orbit.setTouchMode("orbit"), "orbit");
+  assert.equal(controls.touches.ONE, TOUCH.ROTATE);
+  assert.equal(controls.touches.TWO, TOUCH.DOLLY_PAN);
 });
