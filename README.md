@@ -6,15 +6,17 @@
 
 Geografía real · arquitectura procedural · peatones, tráfico y clima simulados en el navegador
 
+**[Explorar la demo en vivo en dioramacue.fepdev.app ↗](https://dioramacue.fepdev.app/)**
+
 [Galería](#galería) · [Controles](#qué-puedes-hacer) · [Ejecutar](#cómo-ejecutarlo) · [Estado](docs/PROGRESS.md) · [Fuentes](docs/REFERENCES.md)
 
 </div>
 
-![Vista general del Parque Calderón de día](docs/screenshots/readme/hero.jpg)
+[![Vista general del Parque Calderón de día](docs/screenshots/readme/hero.jpg)](https://dioramacue.fepdev.app/)
 
 Cuenca no se reconoce por un edificio aislado, sino por una relación precisa entre la Catedral Nueva, la plaza, sus calles estrechas y los portales del Seminario. Este proyecto reconstruye esa relación con una unidad de escena igual a un metro y la convierte en un diorama explorable: las cúpulas azules, la tracería de las portadas, las araucarias del parque, el adoquín de Santa Ana y el amarillo de los taxis se generan en el navegador, sin modelos 3D descargados.
 
-No es una imagen ni un vídeo. Es una escena Three.js que puedes orbitar, recorrer y poner en hora.
+No es una imagen ni un vídeo. Es una escena Three.js que puedes orbitar, recorrer y poner en hora directamente en [dioramacue.fepdev.app](https://dioramacue.fepdev.app/).
 
 ## Galería
 
@@ -43,7 +45,7 @@ Los controles de la interfaz funcionan con teclado, la escena respeta `prefers-r
 
 ## Cómo ejecutarlo
 
-Requiere **Node.js 22** y npm.
+La versión publicada se puede probar sin instalar nada en [dioramacue.fepdev.app](https://dioramacue.fepdev.app/). Para ejecutarlo en local se requiere **Node.js 22** y npm.
 
 ```sh
 npm ci
@@ -92,6 +94,10 @@ La compilación produce un paquete de unos **932 kB de JavaScript (301 kB gzip)*
 - Los horarios de betuneros, artesanos y vendedores, y la ubicación exacta de algunos puestos, son recreaciones inspiradas en observaciones fechadas.
 - La calidad baja simplifica geometría y sombras; no es una versión distinta de la ciudad.
 - Los resultados de rendimiento corresponden al equipo y la fecha indicados.
+
+## Parte del ecosistema de Pa' Donde
+
+Este diorama está pensado para sostenerse y mostrarse como una pieza interactiva propia, con su propio recorrido patrimonial y simulación urbana en el navegador. Al mismo tiempo, vive integrado dentro de la landing de **[Pa' Donde](https://padonde.fepdev.app/)**, la aplicación para descubrir lugares, planes y eventos reales en Cuenca según tu momento, compañía y zona.
 
 ## Documentación
 
