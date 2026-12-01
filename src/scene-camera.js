@@ -1,4 +1,4 @@
-import { Box3, Sphere, Spherical, Vector3, MathUtils } from "three";
+import { Box3, Sphere, Spherical, TOUCH, Vector3, MathUtils } from "three";
 
 export function cameraOrbit(camera, controls, site) {
   const bounds = new Box3().setFromObject(site);
@@ -9,12 +9,29 @@ export function cameraOrbit(camera, controls, site) {
   const radius = diameter + 24;
   const sceneNear = camera.near;
   controls.minDistance = controls.maxDistance = radius;
+  controls.zoomToCursor = true;
+  controls.screenSpacePanning = false;
   camera.far = 2 * radius;
   camera.updateProjectionMatrix();
   const offset = new Vector3();
   const turn = new Spherical(radius);
   const clampedTarget = new Vector3();
   let flight = null;
+  let touchMode = "orbit";
+
+  function setTouchMode(mode) {
+    touchMode = mode === "pan" ? "pan" : "orbit";
+    if (!controls.touches) return touchMode;
+    if (touchMode === "pan") {
+      controls.touches.ONE = TOUCH.PAN;
+      controls.touches.TWO = TOUCH.DOLLY_ROTATE;
+    } else {
+      controls.touches.ONE = TOUCH.ROTATE;
+      controls.touches.TWO = TOUCH.DOLLY_PAN;
+    }
+    return touchMode;
+  }
+  const getTouchMode = () => touchMode;
 
   function stop() {
     flight = null;
@@ -104,5 +121,94 @@ export function cameraOrbit(camera, controls, site) {
     controls.update(0);
   }
 
-  return { frame, update, stop, follow, resetDepth: () => foreground() };
+  function focus(point, zoom, start) {
+    const dir = offset.subVectors(camera.position, controls.target).clone();
+    const clampedZoom = MathUtils.clamp(
+      zoom,
+      controls.minZoom ?? 0.6,
+      controls.maxZoom ?? 32,
+    );
+    frame(point, clampedZoom, dir, start);
+  }
+
+  function isTopDown() {
+    const current = new Spherical().setFromVector3(
+      offset.subVectors(camera.position, controls.target),
+    );
+    return current.phi < 0.45;
+  }
+
+  function toggleTilt(start) {
+    const current = new Spherical().setFromVector3(
+      offset.subVectors(camera.position, controls.target),
+    );
+    const wasTopDown = current.phi < 0.45;
+    const targetPhi = wasTopDown ? 0.98 : 0.22;
+    const dir = new Vector3().setFromSphericalCoords(
+      radius,
+      targetPhi,
+      current.theta,
+    );
+    frame(controls.target.clone(), camera.zoom, dir, start);
+    return !wasTopDown;
+  }
+
+  function alignNorth(start) {
+    const current = new Spherical().setFromVector3(
+      offset.subVectors(camera.position, controls.target),
+    );
+    const dir = new Vector3().setFromSphericalCoords(radius, current.phi, 0);
+    frame(controls.target.clone(), camera.zoom, dir, start);
+  }
+
+  function panBy(right, forward, dt) {
+    if (!right && !forward) return;
+    stop();
+    const theta = Math.atan2(
+      camera.position.x - controls.target.x,
+      camera.position.z - controls.target.z,
+    );
+    const step = (150 / Math.max(camera.zoom, 0.6)) * dt;
+    const dx = (Math.cos(theta) * right - Math.sin(theta) * forward) * step;
+    const dz = (-Math.sin(theta) * right - Math.cos(theta) * forward) * step;
+    clampedTarget.set(
+      controls.target.x + dx,
+      controls.target.y,
+      controls.target.z + dz,
+    ).clamp(targetBounds.min, targetBounds.max);
+    offset.subVectors(clampedTarget, controls.target);
+    controls.target.copy(clampedTarget);
+    camera.position.add(offset);
+    controls.update(0);
+  }
+
+  function rotateBy(deltaAzimuth) {
+    if (!deltaAzimuth) return;
+    stop();
+    const current = new Spherical().setFromVector3(
+      offset.subVectors(camera.position, controls.target),
+    );
+    current.radius = radius;
+    current.theta += deltaAzimuth;
+    camera.position
+      .copy(controls.target)
+      .add(offset.setFromSpherical(current));
+    controls.update(0);
+  }
+
+  return {
+    frame,
+    update,
+    stop,
+    follow,
+    focus,
+    toggleTilt,
+    isTopDown,
+    alignNorth,
+    panBy,
+    rotateBy,
+    setTouchMode,
+    getTouchMode,
+    resetDepth: () => foreground(),
+  };
 }

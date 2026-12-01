@@ -330,6 +330,13 @@ nav .active {
   right: 3.1%;
   width: 38px;
   text-align: center;
+  cursor: pointer;
+  border-radius: 8px;
+  padding: 2px;
+  transition: background-color 0.16s ease;
+}
+.compass:hover {
+  background: #e9ece0aa;
 }
 .compass b {
   font-size: 10px;

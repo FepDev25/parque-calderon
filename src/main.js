@@ -42,7 +42,7 @@ import { mobilityPanel } from "./mobility.js";
 import "./style.css";
 const $ = (s) => document.querySelector(s);
 const icons = import.meta.glob(
-  "/node_modules/lucide-static/icons/{pause,play,maximize,plus,minus,scan,rotate-3d,compass,landmark,sun,chevron-right,x,route,cloud-sun,search,arrow-left}.svg",
+  "/node_modules/lucide-static/icons/{pause,play,maximize,plus,minus,scan,rotate-3d,layers,hand,move-3d,compass,landmark,sun,chevron-right,x,route,cloud-sun,search,arrow-left}.svg",
   { query: "?raw", import: "default", eager: true },
 );
 const icon = (name) =>
@@ -54,6 +54,7 @@ for (const [id, i] of Object.entries({
   minus: "minus",
   reset: "scan",
   rotate: "rotate-3d",
+  tilt: "layers",
 }))
   $("#" + id).innerHTML = icon(i);
 for (const [mode, i, title] of [
@@ -88,7 +89,9 @@ async function init() {
   const activeCamera = () => streetFrame ? streetCamera : camera;
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
-  controls.dampingFactor = 0.1;
+  controls.dampingFactor = 0.08;
+  controls.zoomSpeed = 1.25;
+  controls.panSpeed = 1.15;
   controls.minZoom = 0.6;
   controls.maxZoom = 32;
   controls.minPolarAngle = 0.12;
@@ -612,6 +615,18 @@ async function init() {
     controls.autoRotate = !controls.autoRotate;
     $("#rotate").setAttribute("aria-pressed", String(controls.autoRotate));
   };
+  $("#tilt").onclick = () => {
+    leaveStreet();
+    controls.autoRotate = false;
+    $("#rotate").setAttribute("aria-pressed", "false");
+    orbit.toggleTilt(reduced ? null : performance.now());
+  };
+  $("#compass").onclick = () => {
+    leaveStreet();
+    controls.autoRotate = false;
+    $("#rotate").setAttribute("aria-pressed", "false");
+    orbit.alignNorth(reduced ? null : performance.now());
+  };
   label.onclick = () => inspect("nueva");
   for (const [id, f] of [
     ["plus", 1.25],
@@ -676,6 +691,70 @@ async function init() {
   };
   host.onpointercancel = () => { down = streetDrag = null; };
   const ray = new T.Raycaster();
+  function focusAtClientPoint(clientX, clientY) {
+    const r = host.getBoundingClientRect();
+    ray.setFromCamera(
+      new T.Vector2(
+        ((clientX - r.left) / r.width) * 2 - 1,
+        1 - ((clientY - r.top) / r.height) * 2,
+      ),
+      activeCamera(),
+    );
+    const hit = ray.intersectObjects(
+      site.children.filter((o) => o.visible && o !== rain),
+      false,
+    )[0];
+    if (!hit) return;
+    leaveStreet();
+    controls.autoRotate = false;
+    $("#rotate").setAttribute("aria-pressed", "false");
+    const nextZoom = Math.min(controls.maxZoom, Math.max(camera.zoom * 1.85, 3.6));
+    orbit.focus(
+      new T.Vector3(hit.point.x, Math.min(Math.max(hit.point.y, 0), 4), hit.point.z),
+      nextZoom,
+      reduced ? null : performance.now(),
+    );
+  }
+  host.addEventListener("dblclick", (e) => {
+    if (e.button !== 0) return;
+    focusAtClientPoint(e.clientX, e.clientY);
+  });
+  const heldKeys = new Set();
+  const isFormField = (el) =>
+    !!el &&
+    (el.tagName === "INPUT" ||
+      el.tagName === "TEXTAREA" ||
+      el.tagName === "SELECT" ||
+      el.isContentEditable);
+  window.addEventListener("keydown", (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (isFormField(document.activeElement)) return;
+    const code = event.code;
+    if (
+      [
+        "KeyW",
+        "KeyS",
+        "KeyA",
+        "KeyD",
+        "KeyQ",
+        "KeyE",
+        "ArrowUp",
+        "ArrowDown",
+        "ArrowLeft",
+        "ArrowRight",
+      ].includes(code)
+    ) {
+      heldKeys.add(code);
+      if (code.startsWith("Arrow")) event.preventDefault();
+      return;
+    }
+    if (code === "Equal" || code === "NumpadAdd") $("#plus").click();
+    else if (code === "Minus" || code === "NumpadSubtract") $("#minus").click();
+    else if (code === "KeyR") $("#reset").click();
+    else if (code === "KeyT") $("#tilt").click();
+  });
+  window.addEventListener("keyup", (event) => heldKeys.delete(event.code));
+  window.addEventListener("blur", () => heldKeys.clear());
   host.onpointerup = (e) => {
     streetDrag = null;
     if (!e.isPrimary || e.button !== 0) return;
@@ -814,7 +893,23 @@ async function init() {
       counters();
       elapsed = 0;
     }
+    const rightKey =
+      (heldKeys.has("KeyD") || heldKeys.has("ArrowRight") ? 1 : 0) -
+      (heldKeys.has("KeyA") || heldKeys.has("ArrowLeft") ? 1 : 0);
+    const fwdKey =
+      (heldKeys.has("KeyW") || heldKeys.has("ArrowUp") ? 1 : 0) -
+      (heldKeys.has("KeyS") || heldKeys.has("ArrowDown") ? 1 : 0);
+    const yawKey =
+      (heldKeys.has("KeyE") ? 1 : 0) - (heldKeys.has("KeyQ") ? 1 : 0);
+    if (rightKey || fwdKey || yawKey) {
+      leaveStreet();
+      controls.autoRotate = false;
+      $("#rotate").setAttribute("aria-pressed", "false");
+      orbit.panBy(rightKey, fwdKey, dt);
+      if (yawKey) orbit.rotateBy(yawKey * dt * 1.45);
+    }
     orbit.update(now, dt);
+    $("#tilt").setAttribute("aria-pressed", String(orbit.isTopDown()));
     if (followingFlowers) {
       if (flowerViewDirection !== flowerFollowDirection(flowers.buyer.pos))
         frameFlowerFollow();

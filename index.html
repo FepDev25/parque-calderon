@@ -83,6 +83,12 @@
           id="rotate"
           aria-label="Órbita automática"
           aria-pressed="false"
+        ></button
+        ><button
+          id="tilt"
+          aria-label="Vista cenital"
+          aria-pressed="false"
+          title="Vista cenital (T)"
         ></button>
       </div>
       <button id="label" class="label" aria-label="Inspeccionar Catedral Nueva">
@@ -104,7 +110,13 @@
         ><button data-mode="movilidad"></button
         ><button data-mode="ambiente"></button>
       </nav>
-      <div class="compass">
+      <button
+        id="compass"
+        class="compass"
+        type="button"
+        aria-label="Alinear al norte"
+        title="Alinear al norte"
+      >
         <b>N</b
         ><svg viewBox="0 0 40 40">
           <circle
@@ -121,13 +133,13 @@
             <path d="M20 36l4-15-4 2-4-2z" fill="#b9b8a7" />
           </g>
         </svg>
-      </div>
+      </button>
       <div id="loading" role="status">Construyendo la maqueta…</div>
     </main>
     <footer>
       <span id="status"><i></i> Vista general</span><span id="population"></span
       ><span class="hint"
-        >Arrastrar para orbitar <b>·</b> Desplazar para acercar</span
+        >Arrastrar: orbitar <b>·</b> Clic der.: mover <b>·</b> Rueda: zoom al cursor <b>·</b> Doble clic: enfocar</span
       ><span class="footer-links"
         ><a
           class="footer-padonde"
