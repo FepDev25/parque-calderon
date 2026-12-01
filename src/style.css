@@ -332,6 +332,11 @@ nav .active {
   bottom: 23px;
   right: 3.1%;
   width: 38px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  line-height: 1;
   text-align: center;
   cursor: pointer;
   border-radius: 8px;
@@ -346,6 +351,8 @@ nav .active {
 }
 .compass svg {
   display: block;
+  width: 34px;
+  height: 34px;
 }
 .panel {
   max-height: calc(100% - 105px);
@@ -483,7 +490,6 @@ footer b {
     top: 20px;
     bottom: auto;
     width: 40px;
-    height: 40px;
   }
   .label {
     font-size: 10px;
