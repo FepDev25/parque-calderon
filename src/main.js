@@ -627,6 +627,28 @@ async function init() {
     $("#rotate").setAttribute("aria-pressed", "false");
     orbit.alignNorth(reduced ? null : performance.now());
   };
+  const isTouchDevice =
+    matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0;
+  function syncTouchMode() {
+    const modeNow = orbit.getTouchMode();
+    const isOrbit = modeNow === "orbit";
+    const btn = $("#touch-mode");
+    btn.innerHTML = icon(isOrbit ? "move-3d" : "hand");
+    btn.setAttribute("aria-pressed", String(isOrbit));
+    btn.setAttribute(
+      "aria-label",
+      isOrbit
+        ? "Modo un dedo: Orbitar (toca para mover)"
+        : "Modo un dedo: Mover (toca para orbitar)",
+    );
+    btn.title = isOrbit ? "Un dedo: Orbitar" : "Un dedo: Mover";
+  }
+  if (isTouchDevice) orbit.setTouchMode("pan");
+  syncTouchMode();
+  $("#touch-mode").onclick = () => {
+    orbit.setTouchMode(orbit.getTouchMode() === "pan" ? "orbit" : "pan");
+    syncTouchMode();
+  };
   label.onclick = () => inspect("nueva");
   for (const [id, f] of [
     ["plus", 1.25],
@@ -755,6 +777,7 @@ async function init() {
   });
   window.addEventListener("keyup", (event) => heldKeys.delete(event.code));
   window.addEventListener("blur", () => heldKeys.clear());
+  let lastTap = null;
   host.onpointerup = (e) => {
     streetDrag = null;
     if (!e.isPrimary || e.button !== 0) return;
@@ -762,6 +785,19 @@ async function init() {
     down = null;
     if (!start || Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 4)
       return;
+    if (e.pointerType === "touch") {
+      const nowTap = performance.now();
+      const isDoubleTap =
+        lastTap &&
+        nowTap - lastTap.time < 300 &&
+        Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 28;
+      if (isDoubleTap) {
+        lastTap = null;
+        focusAtClientPoint(e.clientX, e.clientY);
+        return;
+      }
+      lastTap = { time: nowTap, x: e.clientX, y: e.clientY };
+    }
     const r = host.getBoundingClientRect();
     ray.setFromCamera(
       new T.Vector2(
