@@ -103,7 +103,7 @@ function profile(id, midpoint, direction) {
     width = id === sucreWest && z > midpoint[1] ? 10.9 : 3.9;
     finish = "plaza";
   } else if (cathedral) {
-    width = 3.75;
+    width = id === sucreWest ? 6.4 : 3.75;
     finish = "terracotta";
   } else if (id === sucreWest) {
     backZ = southSucreBack;

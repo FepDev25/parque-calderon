@@ -43,7 +43,7 @@ export const bolivarParcels = [
   {
     id: "552625880",
     west: 73.56,
-    east: 92.79,
+    east: 92.34,
     rear: [
       [91.44, -44.71],
       [74.9, -44.88],
@@ -51,8 +51,8 @@ export const bolivarParcels = [
   },
 ];
 export const bolivarWayIds = new Set(bolivarParcels.map(({ id }) => id));
-export const bolivarFront = (x) => -4.72 + 0.0108 * (x - 4.45);
-export const gobernacionEast = (z) => 92.79 + 0.033 * (z - bolivarFront(92.79));
+export const bolivarFront = (x) => -5.35 + 0.0195 * (x - 4.45);
+export const gobernacionEast = (z) => 92.34 + 0.038 * (z - bolivarFront(92.34));
 export const seminarioWest = (z) => 4.45 + 0.052 * (z - bolivarFront(4.45));
 export const bolivarFootprints = bolivarParcels.map(({ west, east, rear }) => [
   [west, bolivarFront(west)],

@@ -12,9 +12,9 @@ const low = 0.26;
 const terrace = 15.96;
 
 export function buildCathedralRear({ facade, poly, tris, beam }) {
-  const end = 99.25;
+  const end = 94.4;
   const join = cathedralBays[0] - cathedralBay / 2;
-  const tip = [-101.01, 100.7];
+  const tip = [-101.01, cathedralWall(-101.01, 1)];
   const front = [
     [cathedralRearLine(52.15), 52.15],
     [cathedralRearLine(end), end],
@@ -266,12 +266,12 @@ export function buildCathedralRear({ facade, poly, tris, beam }) {
     const butt = [-101.5, 51.53];
     const north = [join, cathedralWall(join, -1)];
     poly(
-      [a, b, c, d, [join + 0.04, 96.7], north, butt],
+      [a, b, c, d, [join + 0.04, cathedralWall(join, 1) - 1.2], north, butt],
       terrace,
       "#9d8873",
       "paving",
     );
-    register(fromTo(a, b), span(a, b), 12);
+    register(fromTo(a, b), span(a, b), 11);
     register(fromTo(b, c), span(b, c), 1, true, true);
     register(fromTo(c, d), span(c, d), 3, true);
     register(fromTo(butt, a), span(butt, a), 1, true, true);

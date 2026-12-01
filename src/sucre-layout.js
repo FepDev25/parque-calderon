@@ -46,14 +46,14 @@ export function southSucreBack(x) {
 
 export function eastSucreBack(x, north) {
   if (north) {
-    if (x < 109) return 106.6;
-    if (x < 136.65) return 107.43;
-    if (x < 140) return 107.43 - (140 - x) * 0.18;
-    return 106.92;
+    if (x < 109) return 106.0;
+    if (x < 136.65) return 106.85;
+    if (x < 140) return 106.85 - (140 - x) * 0.18;
+    return 106.25 - (x - 140) * 0.024;
   }
-  if (x < 115) return 116.9 + (x - 109) * 0.81;
+  if (x < 115) return 118.2 + (x - 109) * 0.44;
   if (x < 154.3) return 120.85;
-  return 117.1;
+  return 117.6;
 }
 
 export const salonTrees = [

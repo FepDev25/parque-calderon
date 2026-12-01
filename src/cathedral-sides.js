@@ -3,6 +3,8 @@ import {
   cathedralBay,
   cathedralBays,
   cathedralCenter,
+  cathedralNorthSlope,
+  cathedralSouthSlope,
   cathedralWall,
   transept,
 } from "./cathedral-layout.js";
@@ -325,7 +327,7 @@ export function buildCathedralSides({
 
   function side(sign) {
     const south = sign > 0;
-    const angle = Math.atan2(-(south ? -0.027 : -0.028), 1);
+    const angle = Math.atan2(-(south ? cathedralSouthSlope : cathedralNorthSlope), 1);
     const face = (x, z) => facade(x, z, south ? angle : northCathedralFace);
     for (let i = 0; i < cathedralBays.length; i++) {
       const x = cathedralBays[i];

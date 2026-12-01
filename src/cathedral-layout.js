@@ -22,8 +22,12 @@ export const cathedralBays = Array.from(
 );
 export const cathedralBay = 13.15;
 export const transept = cathedralBays[2];
+export const cathedralSouthSlope = 0.036;
+export const cathedralNorthSlope = -0.028;
 export const cathedralWall = (x, side) =>
-  side > 0 ? 98.52 - (x + 2) * 0.027 : 50.38 - (x + 2) * 0.028;
+  side > 0
+    ? 99.0 + (x + 2) * cathedralSouthSlope
+    : 50.38 + (x + 2) * cathedralNorthSlope;
 
 export const cathedralDomes = cathedralBays.map((x, i) => ({
   x,

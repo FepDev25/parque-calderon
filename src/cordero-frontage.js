@@ -1,7 +1,7 @@
 // Ground lines for the west-facing arcades and the separate church atrium.
 // Dimensions are interpreted in the local metric grid from the street views.
-const arcadeSlope = 0.026;
-export const corderoArcade = (z) => 102.32 + arcadeSlope * (z - 5.2);
+const arcadeSlope = 0.037;
+export const corderoArcade = (z) => 102.60 + arcadeSlope * (z - 5.2);
 export const canonigosEnd = 53.6;
 export const sagrarioWingEnd = 73.4;
 export const sagrarioAccess = {

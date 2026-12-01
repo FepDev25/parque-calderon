@@ -761,7 +761,7 @@ function cathedral() {
   landmark = "nueva";
   const z = cathedralCenter;
   // The interior cores end behind the open street and clerestory joinery.
-  box(-56.05, 7.7, z, 90.9, 15.4, 41.7, brick, 0, "brick");
+  box(-56.05, 7.7, z, 90.9, 15.4, 39.6, brick, 0, "brick");
   box(-51.83, 19.32, z, 78.96, 7.88, 26.3, brick, 0, "brick");
   heritage.cathedralRear.streetWall();
   heritage.cathedralRear.apse(-85.5, z, 15.45);
@@ -1924,6 +1924,61 @@ function streetPlanting(streets) {
   buildSantaAnaPlanters({ cylinder, ball });
 }
 
+export function retractFromCurbs(polygon, curbs, minClearance = 1.85) {
+  let current = polygon;
+  for (const c of curbs) {
+    if (!c.edge || c.edge.length !== 2 || !c.backs || c.backs.length !== 2)
+      continue;
+    const [a, b] = c.edge;
+    const [ba, bb] = c.backs;
+    const dx = b[0] - a[0],
+      dz = b[1] - a[1];
+    const len = Math.hypot(dx, dz);
+    if (len < 0.5 || current.length < 3) continue;
+    const ux = dx / len,
+      uz = dz / len;
+    let nx = -uz,
+      nz = ux;
+    const backMidX = (ba[0] + bb[0]) / 2 - (a[0] + b[0]) / 2;
+    const backMidZ = (ba[1] + bb[1]) / 2 - (a[1] + b[1]) / 2;
+    if (backMidX * nx + backMidZ * nz < 0) {
+      nx = -nx;
+      nz = -nz;
+    }
+    const cx = current.reduce((s, p) => s + p[0], 0) / current.length;
+    const cz = current.reduce((s, p) => s + p[1], 0) / current.length;
+    if ((cx - a[0]) * nx + (cz - a[1]) * nz <= 0) continue;
+    let minT = Infinity,
+      maxT = -Infinity,
+      minD = Infinity;
+    for (const p of current) {
+      const rx = p[0] - a[0],
+        rz = p[1] - a[1];
+      const t = rx * ux + rz * uz;
+      const d = rx * nx + rz * nz;
+      if (t < minT) minT = t;
+      if (t > maxT) maxT = t;
+      if (d < minD) minD = d;
+    }
+    if (maxT < -1.5 || minT > len + 1.5 || minD >= minClearance || minD < -3)
+      continue;
+    const next = [];
+    for (let i = 0; i < current.length; i++) {
+      const p = current[i];
+      const q = current[(i + 1) % current.length];
+      const dp = (p[0] - a[0]) * nx + (p[1] - a[1]) * nz - minClearance;
+      const dq = (q[0] - a[0]) * nx + (q[1] - a[1]) * nz - minClearance;
+      if (dp >= 0) next.push(p);
+      if (dp >= 0 !== dq >= 0) {
+        const t = dp / (dp - dq);
+        next.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+      }
+    }
+    if (next.length >= 3) current = next;
+  }
+  return current;
+}
+
 export function buildSite(data, streets = streetPlan(data.ways)) {
   rnd = seeded(1885);
   const g = new T.Group();
@@ -1969,7 +2024,7 @@ export function buildSite(data, streets = streetPlan(data.ways)) {
     const x = pts.reduce((s, p) => s + p[0], 0) / pts.length,
       z = pts.reduce((s, p) => s + p[1], 0) / pts.length;
     if (x < 0 && x > -100 && z > 0 && z < 48) continue;
-    const clipped = clipToSite(pts);
+    const clipped = retractFromCurbs(clipToSite(pts), streets.curbs);
     if (
       clipped.length >= 3 &&
       Math.abs(
